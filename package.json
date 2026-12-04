@@ -1,0 +1,13 @@
+{
+  "name": "truckify",
+  "version": "10.0.0",
+  "private": true,
+  "description": "Truckify: Foodtrucks und gute Standorte. Statische PWA ohne Build-Schritt.",
+  "scripts": {
+    "start": "python3 -m http.server 5173 --directory app",
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.49.0"
+  }
+}

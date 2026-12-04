@@ -1,0 +1,18 @@
+# Geheimes
+.env
+.env.*
+!.env.beispiel
+
+# Node
+node_modules/
+package-lock.json
+
+# Playwright
+test-results/
+playwright-report/
+blob-report/
+.playwright/
+
+# System
+.DS_Store
+Thumbs.db
