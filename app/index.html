@@ -1,3 +1,63 @@
 <!DOCTYPE html>
-<html lang="de-CH"><head><meta charset="utf-8"><title>Truckify</title></head>
-<body><h1>Truckify</h1></body></html>
+<html lang="de-CH" data-thema="hell">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Truckify</title>
+<meta name="description" content="Truckify zeigt, welcher Foodtruck heute in der Nähe steht, was er kocht und was es kostet. Vorbestellen und abholen.">
+<meta name="theme-color" content="#ffffff">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Truckify">
+<meta name="color-scheme" content="light dark">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="preload" href="schrift/inter-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="lib/maplibre-gl.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body data-art="desktop">
+
+<a class="nur-lesbar" href="#blatt-rumpf">Zum Inhalt</a>
+
+<!-- Karte liegt unter allem -->
+<div id="karte-halter">
+  <div id="karte" role="application" aria-label="Karte mit Foodtrucks"></div>
+  <div class="karte-knoepfe"></div>
+</div>
+
+<!-- Desktop: schwebende Seitenkarte -->
+<div id="seite">
+  <div class="seiten-karte" id="seiten-karte"></div>
+</div>
+
+<!-- Handy: Blatt von unten, drei Stufen -->
+<div id="blatt" data-stufe="mitte" aria-label="Liste der Trucks">
+  <div class="blatt-griff" id="blatt-griff" role="button" tabindex="0"
+       aria-label="Liste grösser oder kleiner ziehen"></div>
+  <div class="blatt-rumpf" id="blatt-rumpf"></div>
+</div>
+
+<!-- Vollseite auf dem Handy -->
+<div id="vollseite" hidden></div>
+
+<!-- Breite Ansicht: Portal und Verwaltung -->
+<div id="breitseite" hidden></div>
+
+<!-- Leiste unten mit drei Punkten -->
+<nav id="leiste" aria-label="Hauptnavigation"></nav>
+
+<div id="meldungen" aria-live="polite"></div>
+
+<noscript>
+  <div style="padding:24px">
+    <h1 class="t2">Truckify</h1>
+    <p>Diese App braucht JavaScript.</p>
+  </div>
+</noscript>
+
+<script src="lib/maplibre-gl.js"></script>
+<script type="module" src="js/boot.js"></script>
+</body>
+</html>

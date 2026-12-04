@@ -1,0 +1,504 @@
+// Truck-Portal: Bestellungen, Tagesmenü, Standort, Profil.
+
+import {
+  h, chf, frankenText, zuRappen, uhr, datum, isoTag, tagName, relativ, zeichen,
+  leerZustand, reihe, meldung, fenster, frage, begrenzen
+} from './core.js';
+import { daten, STATUS_TEXT, OFFENE_STATUS, SPOT_ARTEN } from './data.js';
+import { miniKarte, wahlKarte } from './map.js';
+
+const TABS = [
+  ['bestellungen', 'Bestellungen'],
+  ['menu', 'Tagesmenü'],
+  ['standort', 'Standort'],
+  ['profil', 'Profil']
+];
+
+export async function ansichtPortal(ctx, tab = 'bestellungen') {
+  if (daten.rolle() !== 'truck') return anmeldeAnsicht(ctx);
+  const truckId = daten.meinTruckId();
+  let truck;
+  try { truck = await daten.truck(truckId); }
+  catch { await daten.abmelden(); return anmeldeAnsicht(ctx); }
+
+  const aktiv = TABS.some(([k]) => k === tab) ? tab : 'bestellungen';
+  const rumpf = h('div', { class: 'block', style: 'margin-top:20px' });
+
+  const leiste = h('div', { class: 'tabs', role: 'tablist' },
+    ...TABS.map(([k, t]) => h('button', {
+      type: 'button', role: 'tab', 'aria-selected': k === aktiv ? 'true' : 'false', text: t,
+      onclick: () => ctx.router.geh(`portal/${k}`)
+    }))
+  );
+
+  const wurzel = h('div', { class: 'block' },
+    h('div', { class: 'block', style: 'gap:4px' },
+      h('h1', { class: 't1', text: truck.name }),
+      h('p', { class: 'klein gedimmt' },
+        truck.geprueft ? 'Geprüft' : 'Noch nicht geprüft',
+        truck.ausgeblendet ? ' · ausgeblendet' : null
+      )
+    ),
+    leiste,
+    rumpf
+  );
+
+  if (aktiv === 'bestellungen') await tabBestellungen(ctx, truck, rumpf);
+  else if (aktiv === 'menu') await tabMenu(ctx, truck, rumpf);
+  else if (aktiv === 'standort') await tabStandort(ctx, truck, rumpf);
+  else await tabProfil(ctx, truck, rumpf);
+
+  return { art: 'breit', titel: 'Truck-Portal', zurueck: true, el: wurzel, lebend: true };
+}
+
+/* ---------- Anmeldung (Demo) ---------- */
+
+async function anmeldeAnsicht(ctx) {
+  const trucks = await daten.trucks({ alle: true });
+  const wurzel = h('div', { class: 'block' },
+    h('h1', { class: 't1', text: 'Truck-Portal' }),
+    h('p', { class: 'gedimmt', text: 'Hier verwaltet ein Truck sein Tagesmenü, seinen Standort und die Bestellungen.' }),
+    h('div', { class: 'feldkarte', style: 'padding:14px' },
+      h('p', { class: 'klein gedimmt', text: 'In dieser Fassung gibt es noch keine Anmeldung per E-Mail-Link. Zum Ausprobieren einen Beispiel-Truck wählen. Mit der Datenbank in Phase 2 melden sich Trucks mit ihrer E-Mail-Adresse an.' })
+    )
+  );
+  const karte = h('div', { class: 'feldkarte' });
+  for (const t of trucks) {
+    karte.append(reihe({
+      titel: t.name,
+      text: t.kueche,
+      pfeil: true,
+      aufKlick: async () => {
+        await daten.anmelden('truck', t.id);
+        meldung(`Angemeldet als ${t.name}`);
+        ctx.router.geh('portal/bestellungen');
+      }
+    }));
+  }
+  wurzel.append(h('div', { class: 'block', style: 'gap:8px' }, h('h2', { class: 't3', text: 'Truck wählen' }), karte));
+  return { art: 'breit', titel: 'Truck-Portal', zurueck: true, el: wurzel };
+}
+
+/* ---------- Bestellungen ---------- */
+
+const NAECHSTER = {
+  neu: [['angenommen', 'Annehmen', 'knopf-haupt'], ['abgelehnt', 'Ablehnen', 'knopf-rot']],
+  angenommen: [['bereit', 'Bereit melden', 'knopf-haupt'], ['abgelehnt', 'Ablehnen', 'knopf-rot']],
+  bereit: [['abgeholt', 'Abgeholt', 'knopf-haupt']]
+};
+
+async function tabBestellungen(ctx, truck, rumpf) {
+  const heute = isoTag();
+  const alle = await daten.truckBestellungen(truck.id, { tag: heute });
+  const offene = alle.filter((b) => OFFENE_STATUS.includes(b.status));
+  const fertige = alle.filter((b) => !OFFENE_STATUS.includes(b.status));
+
+  const umsatz = alle.filter((b) => b.status === 'abgeholt').reduce((s, b) => s + b.total, 0);
+  rumpf.append(
+    h('div', { class: 'gitter' },
+      kennzahl('Offen', String(offene.length)),
+      kennzahl('Heute abgeholt', String(alle.filter((b) => b.status === 'abgeholt').length)),
+      kennzahl('Umsatz heute', chf(umsatz))
+    )
+  );
+
+  if (!alle.length) {
+    rumpf.append(leerZustand('Noch keine Bestellung heute', 'Neue Bestellungen erscheinen hier sofort.'));
+    return;
+  }
+
+  const bauen = (titel, liste) => {
+    if (!liste.length) return;
+    rumpf.append(h('h2', { class: 't3', style: 'margin-top:12px', text: titel }));
+    for (const b of liste) rumpf.append(bestellKarte(ctx, b));
+  };
+  bauen(`Offen (${offene.length})`, offene);
+  bauen('Erledigt', fertige);
+}
+
+function kennzahl(titel, wert) {
+  return h('div', { class: 'feldkarte', style: 'padding:14px' },
+    h('div', { class: 'klein gedimmt', text: titel }),
+    h('div', { class: 't2 zahl', text: wert })
+  );
+}
+
+function bestellKarte(ctx, b) {
+  const stueck = b.posten.reduce((s, p) => s + p.menge, 0);
+  const knoepfe = h('div', { style: 'display:flex;gap:8px;flex-wrap:wrap;margin-top:12px' });
+  for (const [status, text, klasse] of NAECHSTER[b.status] || []) {
+    knoepfe.append(h('button', {
+      class: `knopf ${klasse}`, type: 'button', text,
+      onclick: async () => {
+        if (status === 'abgelehnt' && !(await frage({
+          titel: 'Bestellung ablehnen?',
+          text: `${b.vorname} sieht die Ablehnung sofort.`, jaText: 'Ablehnen', gefaehrlich: true
+        }))) return;
+        try { await daten.statusSetzen(b.id, status); meldung(`${STATUS_TEXT[status]}`); ctx.neuZeichnen(); }
+        catch (e) { meldung(e.message, 'fehler'); }
+      }
+    }));
+  }
+
+  return h('div', { class: 'feldkarte', style: 'padding:14px' },
+    h('div', { style: 'display:flex;align-items:baseline;gap:10px;flex-wrap:wrap' },
+      h('div', { class: 't2 zahl', text: `#${b.nummer}` }),
+      h('div', { class: 't4', text: b.vorname }),
+      h('div', { class: 'klein gedimmt zahl', text: `${uhr(b.abholzeit)} · ${relativ(b.abholzeit)}` }),
+      h('div', { style: 'flex:1 1 auto' }),
+      h('span', {
+        class: `marke ${b.status === 'bereit' ? 'marke-offen' : ['abgelehnt', 'storniert'].includes(b.status) ? 'marke-rot' : 'marke-blau'}`,
+        text: STATUS_TEXT[b.status]
+      })
+    ),
+    h('ul', { style: 'margin-top:10px;display:flex;flex-direction:column;gap:2px' },
+      ...b.posten.map((p) => h('li', { style: 'display:flex;gap:10px' },
+        h('span', { class: 'zahl', style: 'min-width:28px;font-weight:600', text: `${p.menge}×` }),
+        h('span', { style: 'flex:1 1 auto', text: p.name }),
+        h('span', { class: 'zahl gedimmt', text: chf(p.preis * p.menge) })
+      ))
+    ),
+    h('div', { class: 'trenner', style: 'margin:10px 0' }),
+    h('div', { style: 'display:flex;gap:10px' },
+      h('span', { class: 'klein gedimmt', style: 'flex:1 1 auto', text: `${stueck} Stück` }),
+      h('span', { class: 't4 zahl', text: chf(b.total) })
+    ),
+    b.anmerkung ? h('p', { class: 'klein', style: 'margin-top:10px', text: `Anmerkung: ${b.anmerkung}` }) : null,
+    knoepfe.children.length ? knoepfe : null
+  );
+}
+
+/* ---------- Tagesmenü ---------- */
+
+async function tabMenu(ctx, truck, rumpf) {
+  const heute = isoTag();
+  const morgen = isoTag(new Date(Date.now() + 86400000));
+  const [posten] = await Promise.all([daten.menu(truck.id)]);
+
+  for (const tag of [heute, morgen]) {
+    const gewaehlt = new Set(await daten.tagesmenuIds(truck.id, tag));
+    const karte = h('div', { class: 'feldkarte' });
+    if (!posten.length) {
+      karte.append(h('div', { class: 'reihe reihe-still' },
+        h('div', { class: 'reihe-inhalt klein gedimmt', text: 'Noch keine Gerichte angelegt' })));
+    }
+    for (const p of posten) {
+      const an = gewaehlt.has(p.id);
+      karte.append(reihe({
+        titel: p.name,
+        text: `${chf(p.preis)}${p.verfuegbar ? '' : ' · nicht verfügbar'}`,
+        rechts: an ? h('span', { style: 'color:var(--blau)' }, zeichen('haken')) : null,
+        aufKlick: async () => {
+          const neu = an ? [...gewaehlt].filter((x) => x !== p.id) : [...gewaehlt, p.id];
+          try { await daten.tagesmenuSetzen(truck.id, tag, neu); ctx.neuZeichnen(); }
+          catch (e) { meldung(e.message, 'fehler'); }
+        }
+      }));
+    }
+    rumpf.append(
+      h('div', { class: 'block', style: 'gap:8px' },
+        h('h2', { class: 't3', text: `Angebot ${tagName(tag)}` }),
+        h('p', { class: 'klein gedimmt', text: `${gewaehlt.size} von ${posten.length} Gerichten im Angebot` }),
+        karte
+      )
+    );
+  }
+
+  const liste = h('div', { class: 'feldkarte' });
+  for (const p of posten) {
+    liste.append(reihe({
+      titel: p.name,
+      text: [p.beschreibung, chf(p.preis), p.verfuegbar ? null : 'nicht verfügbar'].filter(Boolean).join(' · '),
+      pfeil: true,
+      aufKlick: () => gerichtFenster(ctx, truck.id, p)
+    }));
+  }
+  if (!posten.length) {
+    liste.append(h('div', { class: 'reihe reihe-still' },
+      h('div', { class: 'reihe-inhalt klein gedimmt', text: 'Noch keine Gerichte' })));
+  }
+  rumpf.append(
+    h('div', { class: 'block', style: 'gap:8px', 'data-rolle': 'gerichte' },
+      h('h2', { class: 't3', text: 'Alle Gerichte' }),
+      liste,
+      h('button', {
+        class: 'knopf knopf-rand knopf-breit', type: 'button',
+        onclick: () => gerichtFenster(ctx, truck.id, null)
+      }, zeichen('plus'), 'Gericht hinzufügen')
+    )
+  );
+}
+
+function gerichtFenster(ctx, truckId, posten) {
+  const name = h('input', { class: 'feld', type: 'text', maxlength: '80', value: posten?.name || '', placeholder: 'Zum Beispiel Cheeseburger' });
+  const text = h('textarea', { class: 'feld', maxlength: '200', placeholder: 'Zutaten (freiwillig)' }, posten?.beschreibung || '');
+  const preis = h('input', { class: 'feld', type: 'text', inputmode: 'decimal', value: posten ? frankenText(posten.preis) : '', placeholder: '12.50' });
+  const verfuegbar = h('input', { type: 'checkbox', checked: posten ? posten.verfuegbar !== false : true, style: 'width:22px;height:22px' });
+  const fehlerEl = h('p', { class: 'feld-fehler' });
+  let zu;
+
+  const speichern = h('button', { class: 'knopf knopf-haupt', type: 'button', text: 'Speichern' });
+  speichern.addEventListener('click', async () => {
+    fehlerEl.textContent = '';
+    const rappen = zuRappen(preis.value);
+    if (rappen === null) { fehlerEl.textContent = 'Preis als Zahl eingeben, zum Beispiel 12.50'; preis.focus(); return; }
+    if (name.value.trim().length < 2) { fehlerEl.textContent = 'Name fehlt'; name.focus(); return; }
+    try {
+      await daten.menuPostenSpeichern(truckId, {
+        id: posten?.id, name: name.value, beschreibung: text.value,
+        preis: rappen, verfuegbar: verfuegbar.checked
+      });
+      meldung('Gespeichert');
+      zu();
+      ctx.neuZeichnen();
+    } catch (e) { fehlerEl.textContent = e.message; }
+  });
+
+  const fuss = [speichern];
+  if (posten) {
+    fuss.unshift(h('button', {
+      class: 'knopf knopf-rot', type: 'button', text: 'Löschen',
+      onclick: async () => {
+        if (!(await frage({ titel: 'Gericht löschen?', text: `${posten.name} wird aus allen Tagesmenüs entfernt.`, jaText: 'Löschen', gefaehrlich: true }))) return;
+        try { await daten.menuPostenEntfernen(truckId, posten.id); meldung('Gelöscht'); zu(); ctx.neuZeichnen(); }
+        catch (e) { meldung(e.message, 'fehler'); }
+      }
+    }));
+  }
+
+  zu = fenster({
+    titel: posten ? 'Gericht bearbeiten' : 'Neues Gericht',
+    rumpf: h('div', { class: 'block' },
+      h('div', { class: 'feld-gruppe' }, h('label', { text: 'Name' }), name),
+      h('div', { class: 'feld-gruppe' }, h('label', { text: 'Beschreibung' }), text),
+      h('div', { class: 'feld-gruppe' }, h('label', { text: 'Preis in Franken' }), preis),
+      h('label', { style: 'display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer' },
+        verfuegbar, h('span', { text: 'Verfügbar' })),
+      fehlerEl
+    ),
+    fuss
+  });
+}
+
+/* ---------- Standort ---------- */
+
+async function tabStandort(ctx, truck, rumpf) {
+  const heute = isoTag();
+  const plaene = (await daten.planFuerTruck(truck.id))
+    .filter((p) => p.tag >= heute)
+    .sort((a, b) => a.tag.localeCompare(b.tag));
+  const spots = await daten.spots();
+  const alleplaene = await daten.plan();
+
+  for (const tag of [heute, isoTag(new Date(Date.now() + 86400000))]) {
+    const p = plaene.find((x) => x.tag === tag);
+    const karteHalter = p ? h('div', { class: 'mini-karte' }) : null;
+    const block = h('div', { class: 'block', style: 'gap:8px' },
+      h('h2', { class: 't3', text: `Standort ${tagName(tag)}` })
+    );
+    if (p) {
+      if (karteHalter) {
+        block.append(karteHalter);
+        ctx.nachAnzeige(() => miniKarte(karteHalter, { lat: p.lat, lon: p.lon, thema: ctx.thema(), foto: truck.foto }));
+      }
+      block.append(
+        h('div', { class: 'feldkarte' },
+          reihe({ titel: p.adresse, text: `${p.von} bis ${p.bis}${p.spotId ? ' · Platz des Betreibers' : ' · eigener Ort'}` }),
+          reihe({
+            titel: p.ausverkauft ? 'Ausverkauft' : 'Nimmt Bestellungen',
+            text: p.ausverkauft ? 'Kunden können nicht mehr vorbestellen' : 'Zum Umschalten antippen',
+            rechts: p.ausverkauft ? h('span', { class: 'marke marke-rot', text: 'Aus' }) : h('span', { class: 'marke marke-offen', text: 'An' }),
+            aufKlick: async () => {
+              try {
+                await daten.planSpeichern(truck.id, { ...p, ausverkauft: !p.ausverkauft });
+                ctx.neuZeichnen();
+              } catch (e) { meldung(e.message, 'fehler'); }
+            }
+          })
+        ),
+        h('div', { style: 'display:flex;gap:8px;flex-wrap:wrap' },
+          h('button', { class: 'knopf knopf-rand', type: 'button', onclick: () => standortFenster(ctx, truck, tag, p, spots, alleplaene) }, 'Ändern'),
+          h('button', {
+            class: 'knopf knopf-rot', type: 'button',
+            onclick: async () => {
+              if (!(await frage({ titel: 'Standort entfernen?', text: `Für ${tagName(tag)} ist dann kein Standort eingetragen.`, jaText: 'Entfernen', gefaehrlich: true }))) return;
+              try { await daten.planEntfernen(truck.id, tag); meldung('Entfernt'); ctx.neuZeichnen(); }
+              catch (e) { meldung(e.message, 'fehler'); }
+            }
+          }, 'Entfernen')
+        )
+      );
+    } else {
+      block.append(
+        h('p', { class: 'gedimmt', text: 'Kein Standort eingetragen. Ohne Standort erscheint der Truck nicht in der App.' }),
+        h('button', {
+          class: 'knopf knopf-haupt knopf-breit', type: 'button',
+          onclick: () => standortFenster(ctx, truck, tag, null, spots, alleplaene)
+        }, zeichen('plus'), 'Standort eintragen')
+      );
+    }
+    rumpf.append(block);
+  }
+
+  const spaeter = plaene.filter((p) => p.tag > isoTag(new Date(Date.now() + 86400000)));
+  if (spaeter.length) {
+    const karte = h('div', { class: 'feldkarte' });
+    for (const p of spaeter) {
+      karte.append(reihe({ titel: datum(`${p.tag}T12:00:00`), text: `${p.adresse} · ${p.von} bis ${p.bis}` }));
+    }
+    rumpf.append(h('div', { class: 'block', style: 'gap:8px' }, h('h2', { class: 't3', text: 'Später' }), karte));
+  }
+}
+
+function standortFenster(ctx, truck, tag, bestehend, spots, alleplaene) {
+  const freiePlaetze = spots.filter((s) => {
+    const belegt = alleplaene.find((p) => p.spotId === s.id && p.tag === tag && p.truckId !== truck.id);
+    return !belegt;
+  });
+
+  let art = bestehend?.spotId || !bestehend ? 'platz' : 'eigen';
+  let gewaehlterSpot = bestehend?.spotId || null;
+  let eigenerOrt = bestehend && !bestehend.spotId ? { lat: bestehend.lat, lon: bestehend.lon } : null;
+
+  const von = h('input', { class: 'feld', type: 'time', value: bestehend?.von || '11:00', step: '300' });
+  const bis = h('input', { class: 'feld', type: 'time', value: bestehend?.bis || '14:00', step: '300' });
+  const adresse = h('input', { class: 'feld', type: 'text', maxlength: '160', value: bestehend && !bestehend.spotId ? bestehend.adresse : '', placeholder: 'Strasse, PLZ Ort' });
+  const fehlerEl = h('p', { class: 'feld-fehler' });
+  const inhalt = h('div');
+
+  const zeichnen = () => {
+    inhalt.replaceChildren();
+    if (art === 'platz') {
+      if (!freiePlaetze.length) {
+        inhalt.append(h('p', { class: 'gedimmt klein', text: 'Für diesen Tag ist kein Platz des Betreibers mehr frei.' }));
+      }
+      const karte = h('div', { class: 'feldkarte' });
+      for (const s of freiePlaetze) {
+        karte.append(reihe({
+          titel: s.adresse,
+          text: `${SPOT_ARTEN[s.art] || s.art} · ${s.personen} Personen vor Ort${s.strom ? ' · Strom' : ''}`,
+          rechts: gewaehlterSpot === s.id ? h('span', { style: 'color:var(--blau)' }, zeichen('haken')) : null,
+          aufKlick: () => { gewaehlterSpot = s.id; zeichnen(); }
+        }));
+      }
+      inhalt.append(karte);
+    } else {
+      const kartenHalter = h('div', { class: 'mini-karte', style: 'height:220px' });
+      inhalt.append(
+        h('div', { class: 'feld-gruppe' }, h('label', { text: 'Adresse' }), adresse),
+        h('p', { class: 'klein gedimmt', text: 'Auf die Karte tippen, um den Punkt zu setzen.' }),
+        kartenHalter
+      );
+      setTimeout(() => {
+        const k = wahlKarte(kartenHalter, {
+          lat: eigenerOrt?.lat, lon: eigenerOrt?.lon, thema: ctx.thema(),
+          aufWahl: (o) => { eigenerOrt = o; }
+        });
+        if (k) setTimeout(() => k.karte.resize(), 60);
+      }, 40);
+    }
+  };
+
+  const artLeiste = h('div', { class: 'tabs', role: 'tablist' },
+    h('button', { type: 'button', role: 'tab', 'aria-selected': art === 'platz' ? 'true' : 'false', text: 'Platz des Betreibers',
+      onclick: (e) => { art = 'platz'; setzeTab(e.currentTarget); zeichnen(); } }),
+    h('button', { type: 'button', role: 'tab', 'aria-selected': art === 'eigen' ? 'true' : 'false', text: 'Eigener Ort',
+      onclick: (e) => { art = 'eigen'; setzeTab(e.currentTarget); zeichnen(); } })
+  );
+  function setzeTab(aktiv) {
+    for (const b of artLeiste.children) b.setAttribute('aria-selected', b === aktiv ? 'true' : 'false');
+  }
+
+  let zu;
+  const speichern = h('button', { class: 'knopf knopf-haupt', type: 'button', text: 'Speichern' });
+  speichern.addEventListener('click', async () => {
+    fehlerEl.textContent = '';
+    const eintrag = { tag, von: von.value, bis: bis.value, ausverkauft: bestehend?.ausverkauft || false };
+    if (art === 'platz') {
+      if (!gewaehlterSpot) { fehlerEl.textContent = 'Zuerst einen Platz wählen'; return; }
+      eintrag.spotId = gewaehlterSpot;
+    } else {
+      if (!eigenerOrt) { fehlerEl.textContent = 'Zuerst einen Punkt auf der Karte setzen'; return; }
+      eintrag.adresse = adresse.value;
+      eintrag.lat = eigenerOrt.lat;
+      eintrag.lon = eigenerOrt.lon;
+    }
+    try {
+      await daten.planSpeichern(truck.id, eintrag);
+      meldung('Standort gespeichert');
+      zu();
+      ctx.neuZeichnen();
+    } catch (e) {
+      fehlerEl.textContent = e.code === 'besetzt'
+        ? 'Dieser Platz ist an diesem Tag schon vergeben. Einen anderen wählen.'
+        : e.message;
+    }
+  });
+
+  zeichnen();
+  zu = fenster({
+    titel: `Standort ${tagName(tag)}`,
+    rumpf: h('div', { class: 'block' },
+      h('div', { style: 'display:flex;gap:10px' },
+        h('div', { class: 'feld-gruppe', style: 'flex:1 1 0' }, h('label', { text: 'Von' }), von),
+        h('div', { class: 'feld-gruppe', style: 'flex:1 1 0' }, h('label', { text: 'Bis' }), bis)
+      ),
+      artLeiste,
+      inhalt,
+      fehlerEl
+    ),
+    fuss: [speichern]
+  });
+}
+
+/* ---------- Profil ---------- */
+
+async function tabProfil(ctx, truck, rumpf) {
+  const name = h('input', { class: 'feld', type: 'text', maxlength: '60', value: truck.name });
+  const kueche = h('input', { class: 'feld', type: 'text', maxlength: '40', value: truck.kueche || '', placeholder: 'Zum Beispiel Burger' });
+  const beschreibung = h('textarea', { class: 'feld', maxlength: '500', placeholder: 'Was macht diesen Truck aus?' }, truck.beschreibung || '');
+  const telefon = h('input', { class: 'feld', type: 'tel', maxlength: '30', value: truck.telefon || '', placeholder: '+41 41 000 00 00' });
+  const vorbestellung = h('input', { type: 'checkbox', checked: !!truck.vorbestellung, style: 'width:22px;height:22px' });
+  const zahlungen = {};
+  const zahlungZeile = h('div', { style: 'display:flex;flex-direction:column;gap:2px' });
+  for (const [k, t] of [['bar', 'Bargeld'], ['twint', 'Twint'], ['karte', 'Karte']]) {
+    zahlungen[k] = h('input', { type: 'checkbox', checked: (truck.zahlung || []).includes(k), style: 'width:22px;height:22px' });
+    zahlungZeile.append(h('label', { style: 'display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer' },
+      zahlungen[k], h('span', { text: t })));
+  }
+  const fehlerEl = h('p', { class: 'feld-fehler' });
+
+  const speichern = h('button', { class: 'knopf knopf-haupt knopf-breit', type: 'button', text: 'Speichern' });
+  speichern.addEventListener('click', async () => {
+    fehlerEl.textContent = '';
+    try {
+      await daten.truckSpeichern(truck.id, {
+        name: name.value, kueche: kueche.value, beschreibung: beschreibung.value,
+        telefon: telefon.value, vorbestellung: vorbestellung.checked,
+        zahlung: Object.entries(zahlungen).filter(([, el]) => el.checked).map(([k]) => k)
+      });
+      meldung('Gespeichert');
+      ctx.neuZeichnen();
+    } catch (e) { fehlerEl.textContent = e.message; }
+  });
+
+  rumpf.append(
+    h('div', { class: 'block' },
+      h('div', { class: 'feld-gruppe' }, h('label', { text: 'Name' }), name),
+      h('div', { class: 'feld-gruppe' }, h('label', { text: 'Küche' }), kueche),
+      h('div', { class: 'feld-gruppe' }, h('label', { text: 'Beschreibung' }), beschreibung),
+      h('div', { class: 'feld-gruppe' }, h('label', { text: 'Telefon' }), telefon),
+      h('div', { class: 'feld-gruppe' }, h('label', { text: 'Zahlung vor Ort' }), zahlungZeile),
+      h('label', { style: 'display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer' },
+        vorbestellung, h('span', { text: 'Vorbestellen über die App erlauben' })),
+      fehlerEl,
+      speichern,
+      h('div', { class: 'trenner', style: 'margin:8px 0' }),
+      h('p', { class: 'klein gedimmt', text: 'Das Foto lädt der Truck in Phase 2 hoch. Bis dahin steht ein Platzhalter.' }),
+      h('button', {
+        class: 'knopf knopf-rand knopf-breit', type: 'button',
+        onclick: async () => { await daten.abmelden(); meldung('Abgemeldet'); ctx.router.geh('profil'); }
+      }, 'Abmelden')
+    )
+  );
+}

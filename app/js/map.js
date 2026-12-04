@@ -1,0 +1,361 @@
+// Karte mit MapLibre GL und OpenFreeMap. Echte Strassenkarte, kein Schlüssel.
+
+import { h, esc, zeichen } from './core.js';
+
+const STIL = {
+  hell: 'https://tiles.openfreemap.org/styles/positron',
+  dunkel: 'https://tiles.openfreemap.org/styles/dark'
+};
+
+export const SCHWEIZ = { lat: 46.8182, lon: 8.2275, zoom: 7.2 };
+const GRENZEN = [[5.5, 45.5], [11.0, 48.0]];
+
+/** Gitterweite fürs Zusammenfassen, in Bildpunkten. */
+const RASTER = 58;
+
+/** Mitte einer Gruppe in Bildpunkten. */
+function mitte(gruppe) {
+  return {
+    x: gruppe.reduce((s, p) => s + p.px.x, 0) / gruppe.length,
+    y: gruppe.reduce((s, p) => s + p.px.y, 0) / gruppe.length
+  };
+}
+
+function mlVorhanden() {
+  return typeof window !== 'undefined' && !!window.maplibregl;
+}
+
+/**
+ * Hauptkarte. Zeigt Trucks als Foto-Marker, fasst sie bei kleinem
+ * Massstab zusammen und zeichnet den eigenen Standort.
+ */
+export class Hauptkarte {
+  constructor(halter, { aufTruck, aufOrt, aufLeer } = {}) {
+    this.halter = halter;
+    this.aufTruck = aufTruck || (() => {});
+    this.aufOrt = aufOrt || (() => {});
+    this.aufLeer = aufLeer || (() => {});
+    this.punkte = [];
+    this.marker = [];
+    this.gewaehlt = null;
+    this.ichMarker = null;
+    this.ortWaehlen = false;
+    this.karte = null;
+    this.bereit = false;
+    this._warteschlange = [];
+  }
+
+  starten(thema) {
+    if (!mlVorhanden()) {
+      this.halter.append(
+        h('div', { class: 'leer' },
+          h('div', { class: 't3', text: 'Karte nicht verfuegbar' }),
+          h('p', { text: 'Die Kartenbibliothek konnte nicht geladen werden. Die Liste funktioniert weiter.' })
+        )
+      );
+      return null;
+    }
+    this.karte = new maplibregl.Map({
+      container: this.halter,
+      style: STIL[thema] || STIL.hell,
+      center: [SCHWEIZ.lon, SCHWEIZ.lat],
+      zoom: SCHWEIZ.zoom,
+      minZoom: 6,
+      maxZoom: 19,
+      maxBounds: GRENZEN,
+      attributionControl: { compact: true },
+      dragRotate: false,
+      pitchWithRotate: false,
+      touchPitch: false,
+      fadeDuration: 120
+    });
+    this.karte.touchZoomRotate.disableRotation();
+    this.karte.keyboard.enable();
+
+    this.karte.on('load', () => {
+      this.bereit = true;
+      this.zeichnen();
+      for (const f of this._warteschlange) f();
+      this._warteschlange = [];
+    });
+    this.karte.on('move', () => this.zeichnen());
+    this.karte.on('click', (e) => {
+      if (this.ortWaehlen) {
+        this.ortWaehlen = false;
+        this.halter.style.cursor = '';
+        this.aufOrt({ lat: e.lngLat.lat, lon: e.lngLat.lng });
+      } else {
+        this.aufLeer();
+      }
+    });
+    fehlerStillLegen(this.karte);
+    return this.karte;
+  }
+
+  #spaeter(f) {
+    if (this.bereit) f(); else this._warteschlange.push(f);
+  }
+
+  themaSetzen(thema) {
+    if (!this.karte) return;
+    this.bereit = false;
+    this.karte.setStyle(STIL[thema] || STIL.hell);
+    this.karte.once('styledata', () => { this.bereit = true; this.zeichnen(); });
+  }
+
+  /** punkte: [{ id, lat, lon, name, foto, offen }] */
+  setzePunkte(punkte) {
+    this.punkte = (punkte || []).filter((p) => Number.isFinite(p.lat) && Number.isFinite(p.lon));
+    this.zeichnen();
+  }
+
+  waehle(id, { fliegen = false } = {}) {
+    this.gewaehlt = id;
+    this.zeichnen();
+    if (fliegen && id) {
+      const p = this.punkte.find((x) => x.id === id);
+      if (p) this.#spaeter(() => this.karte.easeTo({ center: [p.lon, p.lat], zoom: Math.max(this.karte.getZoom(), 14.5), duration: 500 }));
+    }
+  }
+
+  zeigeIch(ort) {
+    if (!this.karte) return;
+    if (this.ichMarker) { this.ichMarker.remove(); this.ichMarker = null; }
+    if (!ort) return;
+    this.ichMarker = new maplibregl.Marker({
+      element: h('div', { class: 'ich-punkt', 'aria-label': 'Mein Standort' }),
+      pitchAlignment: 'map'
+    }).setLngLat([ort.lon, ort.lat]).addTo(this.karte);
+  }
+
+  flieg(ort, zoom = 13.5) {
+    if (!this.karte || !ort) return;
+    this.#spaeter(() => this.karte.flyTo({ center: [ort.lon, ort.lat], zoom, duration: 800, essential: true }));
+  }
+
+  passeAn(punkte, pad) {
+    if (!this.karte || !punkte?.length) return;
+    this.#spaeter(() => {
+      const b = new maplibregl.LngLatBounds();
+      for (const p of punkte) b.extend([p.lon, p.lat]);
+      this.karte.fitBounds(b, { padding: pad || 64, maxZoom: 14.5, duration: 600 });
+    });
+  }
+
+  ortWaehlenStarten() {
+    this.ortWaehlen = true;
+    this.halter.style.cursor = 'crosshair';
+  }
+
+  #leeren() {
+    for (const m of this.marker) m.remove();
+    this.marker = [];
+  }
+
+  /** Zeichnet Marker neu und fasst nahe Punkte zusammen. */
+  zeichnen() {
+    if (!this.karte || !this.bereit) return;
+    this.#leeren();
+    if (!this.punkte.length) return;
+
+    const sicht = this.karte.getBounds();
+    const zellen = new Map();
+
+    for (const p of this.punkte) {
+      if (!sicht.contains([p.lon, p.lat])) continue;
+      const px = this.karte.project([p.lon, p.lat]);
+      const zelle = `${Math.floor(px.x / RASTER)}:${Math.floor(px.y / RASTER)}`;
+      if (!zellen.has(zelle)) zellen.set(zelle, []);
+      zellen.get(zelle).push({ ...p, px });
+    }
+
+    // Zweite Runde: was sich trotz Gitter noch ueberlappt, kommt zusammen.
+    const gruppen = [...zellen.values()];
+    let wieder = true;
+    while (wieder) {
+      wieder = false;
+      aussen:
+      for (let i = 0; i < gruppen.length; i++) {
+        for (let k = i + 1; k < gruppen.length; k++) {
+          const a = mitte(gruppen[i]);
+          const b = mitte(gruppen[k]);
+          if (Math.hypot(a.x - b.x, a.y - b.y) < RASTER * 0.8) {
+            gruppen[i] = gruppen[i].concat(gruppen[k]);
+            gruppen.splice(k, 1);
+            wieder = true;
+            break aussen;
+          }
+        }
+      }
+    }
+
+    for (const gruppe of gruppen) {
+      // Gewählter Punkt bleibt immer einzeln sichtbar.
+      const gewaehltDrin = gruppe.find((p) => p.id === this.gewaehlt);
+      if (gruppe.length === 1 || gewaehltDrin) {
+        const einzeln = gewaehltDrin ? [gewaehltDrin] : gruppe;
+        const rest = gewaehltDrin ? gruppe.filter((p) => p !== gewaehltDrin) : [];
+        for (const p of einzeln) this.#fotoMarker(p);
+        if (rest.length === 1) this.#fotoMarker(rest[0]);
+        else if (rest.length > 1) this.#haufen(rest);
+      } else {
+        this.#haufen(gruppe);
+      }
+    }
+  }
+
+  #fotoMarker(p) {
+    const pin = h('div', { class: 'marker-pin' },
+      p.foto
+        ? h('img', { src: p.foto, alt: '', loading: 'lazy', decoding: 'async' })
+        : h('div', { class: 'marker-pin-leer' })
+    );
+    const el = h('button', {
+      class: 'marker', type: 'button',
+      'aria-label': `${p.name}${p.offen ? ', offen' : ''}`,
+      'aria-current': p.id === this.gewaehlt ? 'true' : null,
+      onclick: (e) => { e.stopPropagation(); this.aufTruck(p.id); }
+    }, pin, p.offen ? h('span', { class: 'marker-offen', 'aria-hidden': 'true' }) : null);
+
+    this.marker.push(
+      new maplibregl.Marker({ element: el, anchor: 'center' })
+        .setLngLat([p.lon, p.lat]).addTo(this.karte)
+    );
+  }
+
+  #haufen(gruppe) {
+    // Mitte in Bildpunkten, damit Zeichenort und Pruefabstand uebereinstimmen.
+    const m = mitte(gruppe);
+    const { lat, lng: lon } = this.karte.unproject([m.x, m.y]);
+    const offen = gruppe.filter((p) => p.offen).length;
+    const el = h('button', {
+      class: 'haufen', type: 'button',
+      'aria-label': `${gruppe.length} Trucks${offen ? `, ${offen} offen` : ''}, zum Vergrössern`,
+      text: String(gruppe.length),
+      onclick: (e) => {
+        e.stopPropagation();
+        const b = new maplibregl.LngLatBounds();
+        for (const p of gruppe) b.extend([p.lon, p.lat]);
+        if (gruppe.every((p) => p.lat === gruppe[0].lat && p.lon === gruppe[0].lon)) {
+          this.karte.easeTo({ center: [lon, lat], zoom: this.karte.getZoom() + 2, duration: 420 });
+        } else {
+          this.karte.fitBounds(b, { padding: 80, maxZoom: 17, duration: 480 });
+        }
+      }
+    });
+    this.marker.push(
+      new maplibregl.Marker({ element: el, anchor: 'center' }).setLngLat([lon, lat]).addTo(this.karte)
+    );
+  }
+
+  weg() {
+    this.#leeren();
+    if (this.ichMarker) this.ichMarker.remove();
+    if (this.karte) this.karte.remove();
+    this.karte = null;
+  }
+}
+
+/**
+ * Entfernt eine Karte, ohne dass abgebrochene Kachel-Anfragen als Fehler
+ * in der Konsole landen. MapLibre bricht laufende Anfragen beim Entfernen ab.
+ */
+/**
+ * Nimmt MapLibre das eigene Melden ab. Abgebrochene Kachel-Anfragen und
+ * fehlende Kacheln sind kein Fehler fuer den Benutzer.
+ */
+function fehlerStillLegen(karte) {
+  karte.on('error', (e) => {
+    const f = e?.error;
+    if (!f || f.name === 'AbortError' || f.status === 404) return;
+    console.warn('Karte:', f.message || f);
+  });
+}
+
+export function karteWeg(karte) {
+  if (!karte) return;
+  let weg = false;
+  const raus = () => {
+    if (weg) return;
+    weg = true;
+    try { karte.remove(); } catch { /* schon weg */ }
+  };
+  // Eine Karte, die noch Kacheln holt, bricht die Anfragen beim Entfernen
+  // ab und meldet das in der Konsole. Darum erst entfernen, wenn sie ruht.
+  try {
+    if (karte.loaded && karte.loaded() && !karte.isMoving()) raus();
+    else {
+      karte.once('idle', raus);
+      setTimeout(raus, 4000);
+    }
+  } catch { raus(); }
+}
+
+/** Kleine Karte ohne Bedienung, für Portal und Truck-Seite. */
+export function miniKarte(halter, { lat, lon, thema = 'hell', zoom = 14.5, foto = null }) {
+  if (!mlVorhanden() || !Number.isFinite(lat) || !Number.isFinite(lon)) {
+    halter.append(h('div', { class: 'leer klein gedimmt', text: 'Karte nicht verfuegbar' }));
+    return null;
+  }
+  const karte = new maplibregl.Map({
+    container: halter,
+    style: STIL[thema] || STIL.hell,
+    center: [lon, lat],
+    zoom,
+    interactive: false,
+    attributionControl: false
+  });
+  fehlerStillLegen(karte);
+  karte.on('load', () => {
+    const pin = h('div', { class: 'marker-pin' },
+      foto ? h('img', { src: foto, alt: '' }) : h('div', { class: 'marker-pin-leer' })
+    );
+    new maplibregl.Marker({ element: h('div', { class: 'marker' }, pin), anchor: 'center' })
+      .setLngLat([lon, lat]).addTo(karte);
+  });
+  return karte;
+}
+
+/** Karte zum Ort wählen, in einem Fenster. */
+export function wahlKarte(halter, { lat, lon, thema = 'hell', aufWahl }) {
+  if (!mlVorhanden()) {
+    halter.append(h('div', { class: 'leer klein gedimmt', text: 'Karte nicht verfuegbar' }));
+    return null;
+  }
+  const karte = new maplibregl.Map({
+    container: halter,
+    style: STIL[thema] || STIL.hell,
+    center: [lon ?? SCHWEIZ.lon, lat ?? SCHWEIZ.lat],
+    zoom: Number.isFinite(lat) ? 14 : SCHWEIZ.zoom,
+    minZoom: 6, maxZoom: 19, maxBounds: GRENZEN,
+    attributionControl: { compact: true },
+    dragRotate: false
+  });
+  fehlerStillLegen(karte);
+  let marker = null;
+  const setzen = (ort) => {
+    if (marker) marker.remove();
+    marker = new maplibregl.Marker({
+      element: h('div', { class: 'marker' }, h('div', { class: 'marker-pin' }, h('div', { class: 'marker-pin-leer' }))),
+      anchor: 'center'
+    }).setLngLat([ort.lon, ort.lat]).addTo(karte);
+    aufWahl(ort);
+  };
+  karte.on('load', () => { if (Number.isFinite(lat)) setzen({ lat, lon }); });
+  karte.on('click', (e) => setzen({ lat: e.lngLat.lat, lon: e.lngLat.lng }));
+  return { karte, setzen };
+}
+
+/** Route in einer fremden Karten-App oeffnen. */
+export function routeUrl({ lat, lon, adresse }) {
+  if (Number.isFinite(lat) && Number.isFinite(lon)) {
+    const ziel = `${lat},${lon}`;
+    const ist_apple = /iPad|iPhone|iPod|Macintosh/.test(navigator.userAgent);
+    return ist_apple
+      ? `https://maps.apple.com/?daddr=${encodeURIComponent(ziel)}&dirflg=w`
+      : `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(ziel)}&travelmode=walking`;
+  }
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(adresse || '')}`;
+}
+
+export { esc, zeichen };

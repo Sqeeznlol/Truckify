@@ -1,0 +1,320 @@
+// Verwaltung für den Betreiber: Plaetze, Trucks, Meldungen, Einstellungen.
+
+import {
+  h, chf, datum, uhr, isoTag, tagName, zeichen, leerZustand, reihe,
+  meldung, fenster, frage
+} from './core.js';
+import { daten, SPOT_ARTEN } from './data.js';
+import { wahlKarte, miniKarte } from './map.js';
+
+const TABS = [
+  ['plaetze', 'Plätze'],
+  ['trucks', 'Trucks'],
+  ['meldungen', 'Meldungen'],
+  ['einstellungen', 'Einstellungen']
+];
+
+export async function ansichtAdmin(ctx, tab = 'plaetze') {
+  if (!(await daten.istAdmin())) return anmeldeAnsicht(ctx);
+
+  const aktiv = TABS.some(([k]) => k === tab) ? tab : 'plaetze';
+  const rumpf = h('div', { class: 'block', style: 'margin-top:20px' });
+
+  const leiste = h('div', { class: 'tabs', role: 'tablist' },
+    ...TABS.map(([k, t]) => h('button', {
+      type: 'button', role: 'tab', 'aria-selected': k === aktiv ? 'true' : 'false', text: t,
+      onclick: () => ctx.router.geh(`admin/${k}`)
+    }))
+  );
+
+  const wurzel = h('div', { class: 'block' },
+    h('h1', { class: 't1', text: 'Verwaltung' }),
+    leiste,
+    rumpf
+  );
+
+  if (aktiv === 'plaetze') await tabPlaetze(ctx, rumpf);
+  else if (aktiv === 'trucks') await tabTrucks(ctx, rumpf);
+  else if (aktiv === 'meldungen') await tabMeldungen(ctx, rumpf);
+  else await tabEinstellungen(ctx, rumpf);
+
+  return { art: 'breit', titel: 'Verwaltung', zurueck: true, el: wurzel, lebend: true };
+}
+
+function anmeldeAnsicht(ctx) {
+  const wurzel = h('div', { class: 'block' },
+    h('h1', { class: 't1', text: 'Verwaltung' }),
+    h('p', { class: 'gedimmt', text: 'Plätze anlegen, Trucks prüfen, Meldungen ansehen.' }),
+    h('div', { class: 'feldkarte', style: 'padding:14px' },
+      h('p', { class: 'klein gedimmt', text: 'In dieser Fassung gibt es noch keine Anmeldung per E-Mail-Link. Mit der Datenbank in Phase 2 ist Betreiber, wer in der Tabelle admins steht.' })
+    ),
+    h('button', {
+      class: 'knopf knopf-haupt knopf-breit', type: 'button',
+      onclick: async () => {
+        await daten.anmelden('admin');
+        meldung('Angemeldet als Betreiber');
+        ctx.router.geh('admin/plaetze');
+      }
+    }, 'Als Betreiber anmelden')
+  );
+  return { art: 'breit', titel: 'Verwaltung', zurueck: true, el: wurzel };
+}
+
+/* ---------- Plaetze ---------- */
+
+async function tabPlaetze(ctx, rumpf) {
+  const [spots, plan, trucks] = await Promise.all([daten.spots(), daten.plan(), daten.trucks({ alle: true })]);
+  const heute = isoTag();
+
+  rumpf.append(
+    h('div', { class: 'gitter' },
+      kennzahl('Plätze', String(spots.length)),
+      kennzahl('Heute belegt', String(plan.filter((p) => p.spotId).length)),
+      kennzahl('Personen vor Ort', String(spots.reduce((s, x) => s + (x.personen || 0), 0)))
+    )
+  );
+
+  if (!spots.length) {
+    rumpf.append(leerZustand('Noch kein Platz', 'Plätze kommen später halb automatisch aus Baugesuchen. Bis dahin von Hand anlegen.'));
+  } else {
+    const karte = h('div', { class: 'feldkarte' });
+    for (const s of spots) {
+      const belegt = plan.find((p) => p.spotId === s.id && p.tag === heute);
+      const truck = belegt ? trucks.find((t) => t.id === belegt.truckId) : null;
+      karte.append(reihe({
+        titel: s.adresse,
+        text: [
+          SPOT_ARTEN[s.art] || s.art,
+          `${s.personen} Personen`,
+          s.strom ? 'Strom' : 'kein Strom',
+          truck ? `heute: ${truck.name}` : 'heute frei'
+        ].join(' · '),
+        marke: truck ? h('span', { class: 'marke marke-blau', text: 'Belegt' }) : null,
+        pfeil: true,
+        aufKlick: () => platzFenster(ctx, s)
+      }));
+    }
+    rumpf.append(karte);
+  }
+
+  rumpf.append(h('button', {
+    class: 'knopf knopf-rand knopf-breit', type: 'button',
+    onclick: () => platzFenster(ctx, null)
+  }, zeichen('plus'), 'Platz anlegen'));
+}
+
+function kennzahl(titel, wert) {
+  return h('div', { class: 'feldkarte', style: 'padding:14px' },
+    h('div', { class: 'klein gedimmt', text: titel }),
+    h('div', { class: 't2 zahl', text: wert })
+  );
+}
+
+function platzFenster(ctx, spot) {
+  const adresse = h('input', { class: 'feld', type: 'text', maxlength: '160', value: spot?.adresse || '', placeholder: 'Strasse, PLZ Ort' });
+  const art = h('select', { class: 'feld' },
+    ...Object.entries(SPOT_ARTEN).map(([k, t]) => h('option', { value: k, text: t, selected: spot?.art === k ? '' : null }))
+  );
+  const personen = h('input', { class: 'feld', type: 'number', min: '0', max: '5000', value: String(spot?.personen ?? 0) });
+  const strom = h('input', { type: 'checkbox', checked: !!spot?.strom, style: 'width:22px;height:22px' });
+  const kartenHalter = h('div', { class: 'mini-karte', style: 'height:220px' });
+  const fehlerEl = h('p', { class: 'feld-fehler' });
+  let ort = spot ? { lat: spot.lat, lon: spot.lon } : null;
+  let zu;
+
+  setTimeout(() => {
+    const k = wahlKarte(kartenHalter, {
+      lat: spot?.lat, lon: spot?.lon, thema: ctx.thema(),
+      aufWahl: (o) => { ort = o; }
+    });
+    if (k) setTimeout(() => k.karte.resize(), 60);
+  }, 40);
+
+  const speichern = h('button', { class: 'knopf knopf-haupt', type: 'button', text: 'Speichern' });
+  speichern.addEventListener('click', async () => {
+    fehlerEl.textContent = '';
+    if (!ort) { fehlerEl.textContent = 'Zuerst einen Punkt auf der Karte setzen'; return; }
+    try {
+      await daten.spotSpeichern({
+        id: spot?.id, adresse: adresse.value, art: art.value,
+        personen: personen.value, strom: strom.checked, lat: ort.lat, lon: ort.lon
+      });
+      meldung('Platz gespeichert');
+      zu();
+      ctx.neuZeichnen();
+    } catch (e) { fehlerEl.textContent = e.message; }
+  });
+
+  const fuss = [speichern];
+  if (spot) {
+    fuss.unshift(h('button', {
+      class: 'knopf knopf-rot', type: 'button', text: 'Löschen',
+      onclick: async () => {
+        if (!(await frage({ titel: 'Platz löschen?', text: spot.adresse, jaText: 'Löschen', gefaehrlich: true }))) return;
+        try { await daten.spotEntfernen(spot.id); meldung('Gelöscht'); zu(); ctx.neuZeichnen(); }
+        catch (e) { meldung(e.code === 'besetzt' ? 'Dieser Platz ist noch belegt.' : e.message, 'fehler'); }
+      }
+    }));
+  }
+
+  zu = fenster({
+    titel: spot ? 'Platz bearbeiten' : 'Neuer Platz',
+    rumpf: h('div', { class: 'block' },
+      h('div', { class: 'feld-gruppe' }, h('label', { text: 'Adresse' }), adresse),
+      h('div', { class: 'feld-gruppe' }, h('label', { text: 'Art' }), art),
+      h('div', { class: 'feld-gruppe' }, h('label', { text: 'Personen vor Ort' }), personen),
+      h('label', { style: 'display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer' },
+        strom, h('span', { text: 'Strom vorhanden' })),
+      h('p', { class: 'klein gedimmt', text: 'Auf die Karte tippen, um den Punkt zu setzen.' }),
+      kartenHalter,
+      fehlerEl
+    ),
+    fuss
+  });
+}
+
+/* ---------- Trucks ---------- */
+
+async function tabTrucks(ctx, rumpf) {
+  const [trucks, plan] = await Promise.all([daten.trucks({ alle: true }), daten.plan()]);
+
+  rumpf.append(
+    h('div', { class: 'gitter' },
+      kennzahl('Trucks', String(trucks.length)),
+      kennzahl('Geprüft', String(trucks.filter((t) => t.geprueft).length)),
+      kennzahl('Heute unterwegs', String(plan.length))
+    )
+  );
+
+  if (!trucks.length) {
+    rumpf.append(leerZustand('Noch kein Truck', 'Trucks tragen sich selbst ein.'));
+    return;
+  }
+
+  const karte = h('div', { class: 'feldkarte' });
+  for (const t of trucks) {
+    const p = plan.find((x) => x.truckId === t.id);
+    karte.append(reihe({
+      titel: t.name,
+      text: [t.kueche, p ? `${p.adresse}` : 'heute kein Standort'].filter(Boolean).join(' · '),
+      marke: t.ausgeblendet
+        ? h('span', { class: 'marke marke-rot', text: 'Ausgeblendet' })
+        : t.geprueft ? h('span', { class: 'marke marke-offen', text: 'Geprüft' })
+          : h('span', { class: 'marke', text: 'Offen' }),
+      pfeil: true,
+      aufKlick: () => truckFenster(ctx, t)
+    }));
+  }
+  rumpf.append(karte);
+}
+
+function truckFenster(ctx, truck) {
+  const geprueft = h('input', { type: 'checkbox', checked: !!truck.geprueft, style: 'width:22px;height:22px' });
+  const ausgeblendet = h('input', { type: 'checkbox', checked: !!truck.ausgeblendet, style: 'width:22px;height:22px' });
+  let zu;
+
+  const speichern = h('button', { class: 'knopf knopf-haupt', type: 'button', text: 'Speichern' });
+  speichern.addEventListener('click', async () => {
+    try {
+      await daten.truckPruefung(truck.id, { geprueft: geprueft.checked, ausgeblendet: ausgeblendet.checked });
+      meldung('Gespeichert');
+      zu();
+      ctx.neuZeichnen();
+    } catch (e) { meldung(e.message, 'fehler'); }
+  });
+
+  zu = fenster({
+    titel: truck.name,
+    rumpf: h('div', { class: 'block' },
+      h('p', { class: 'klein gedimmt', text: truck.beschreibung || 'Keine Beschreibung' }),
+      h('div', { class: 'feldkarte' },
+        reihe({ titel: 'Küche', rechts: h('span', { class: 'klein gedimmt', text: truck.kueche || '-' }) }),
+        reihe({ titel: 'Telefon', rechts: h('span', { class: 'klein gedimmt', text: truck.telefon || '-' }) }),
+        reihe({ titel: 'Vorbestellung', rechts: h('span', { class: 'klein gedimmt', text: truck.vorbestellung ? 'an' : 'aus' }) })
+      ),
+      h('label', { style: 'display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer' },
+        geprueft, h('span', { text: 'Geprüft' })),
+      h('label', { style: 'display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer' },
+        ausgeblendet, h('span', { text: 'Ausgeblendet' })),
+      h('p', { class: 'klein gedimmt-2', text: 'Nur geprüfte und nicht ausgeblendete Trucks sind für Kunden sichtbar.' })
+    ),
+    fuss: [speichern]
+  });
+}
+
+/* ---------- Meldungen ---------- */
+
+async function tabMeldungen(ctx, rumpf) {
+  const [reports, trucks] = await Promise.all([daten.reports(), daten.trucks({ alle: true })]);
+  const offen = reports.filter((r) => !r.erledigt);
+  const erledigt = reports.filter((r) => r.erledigt);
+
+  if (!reports.length) {
+    rumpf.append(leerZustand('Keine Meldungen', 'Kunden können Trucks melden. Die Meldungen erscheinen hier.'));
+    return;
+  }
+
+  const bauen = (titel, liste) => {
+    if (!liste.length) return;
+    const karte = h('div', { class: 'feldkarte' });
+    for (const r of liste) {
+      const t = trucks.find((x) => x.id === r.truckId);
+      karte.append(reihe({
+        titel: `${t ? t.name : 'Unbekannter Truck'} · ${r.grund}`,
+        text: [r.text, `${datum(r.zeit)} ${uhr(r.zeit)}`].filter(Boolean).join(' · '),
+        rechts: r.erledigt ? null : h('button', {
+          class: 'knopf knopf-s', type: 'button', text: 'Erledigt',
+          onclick: async (e) => {
+            e.stopPropagation();
+            try { await daten.reportErledigt(r.id); ctx.neuZeichnen(); }
+            catch (err) { meldung(err.message, 'fehler'); }
+          }
+        })
+      }));
+    }
+    rumpf.append(h('div', { class: 'block', style: 'gap:8px' }, h('h2', { class: 't3', text: titel }), karte));
+  };
+  bauen(`Offen (${offen.length})`, offen);
+  bauen('Erledigt', erledigt.slice(0, 30));
+}
+
+/* ---------- Einstellungen ---------- */
+
+async function tabEinstellungen(ctx, rumpf) {
+  const trucks = await daten.trucks({ alle: true });
+  const beispiele = trucks.filter((t) => t.beispiel);
+
+  rumpf.append(
+    h('div', { class: 'block', style: 'gap:8px' },
+      h('h2', { class: 't3', text: 'Beispiel-Daten' }),
+      h('p', { class: 'gedimmt', text: `${beispiele.length} von ${trucks.length} Trucks sind Beispiele. Vor dem echten Start entfernen.` }),
+      h('button', {
+        class: 'knopf knopf-rot knopf-breit', type: 'button', disabled: !beispiele.length,
+        onclick: async () => {
+          if (!(await frage({
+            titel: 'Beispiel-Daten entfernen?',
+            text: `${beispiele.length} Trucks samt Menü und Standorten werden entfernt.`,
+            jaText: 'Entfernen', gefaehrlich: true
+          }))) return;
+          try { await daten.beispielDatenEntfernen(); meldung('Beispiel-Daten entfernt'); ctx.neuZeichnen(); }
+          catch (e) { meldung(e.message, 'fehler'); }
+        }
+      }, 'Beispiel-Daten entfernen')
+    ),
+    h('div', { class: 'trenner' }),
+    h('div', { class: 'block', style: 'gap:8px' },
+      h('h2', { class: 't3', text: 'Offen bis zum Start' }),
+      h('div', { class: 'feldkarte' },
+        reihe({ titel: 'Datenbank und Anmeldung', text: 'Phase 2: Supabase, Region Zürich' }),
+        reihe({ titel: 'Impressum und Datenschutz', text: 'Mit echten Angaben füllen und rechtlich prüfen lassen' }),
+        reihe({ titel: 'Admin-E-Mail eintragen', text: 'Tabelle admins in der Datenbank' }),
+        reihe({ titel: 'Eigene Adresse und Hosting', text: 'Phase 3: Cloudflare Pages und truckify.ch' })
+      )
+    ),
+    h('div', { class: 'trenner' }),
+    h('button', {
+      class: 'knopf knopf-rand knopf-breit', type: 'button',
+      onclick: async () => { await daten.abmelden(); meldung('Abgemeldet'); ctx.router.geh('profil'); }
+    }, 'Abmelden')
+  );
+}

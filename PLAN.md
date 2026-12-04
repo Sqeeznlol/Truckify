@@ -1,14 +1,14 @@
 # Plan Truckify
 
-Stand 04.12.2026: Projekt angelegt. Noch kein Code in `app/`. Nächster Schritt: Phase 0.
+Stand 04.12.2026: Phase 0 und Phase 1 erledigt. V10 läuft lokal mit echter Strassenkarte und Beispieldaten im Browser. Nächster Schritt: Phase 2 (braucht ein Supabase-Projekt von Julian).
 
 Regel: Immer nur der nächste offene Schritt. Nach jedem Schritt prüfen, abhaken, hier nachführen.
 
 ## Phase 0: Einrichten
 
-- [ ] `git init`, erster Commit mit dem Stand dieses Ordners.
-- [ ] Privates GitHub-Repo `truckify` anlegen und verbinden (`gh repo create`, falls Julian bei GitHub angemeldet ist).
-- [ ] Playwright einrichten (`tests/`, ein Test, der die Startseite öffnet).
+- [x] `git init`, erster Commit mit dem Stand dieses Ordners.
+- [x] Privates GitHub-Repo `truckify` anlegen und verbinden. Es besteht als `Sqeeznlol/Truckify` und ist als `origin` eingetragen.
+- [x] Playwright einrichten (`tests/`, zwei Geräte: Desktop 1440x900 und Handy 390x844).
 
 Erfolg: `git status` ist sauber, das Repo ist auf GitHub, `npx playwright test` läuft durch.
 
@@ -16,20 +16,22 @@ Erfolg: `git status` ist sauber, das Repo ist auf GitHub, `npx playwright test` 
 
 Ziel: Die Oberfläche aus V9 läuft als eigene App mit Strassenkarte und GPS. Daten sind Beispiele im Browser.
 
-- [ ] Grundgerüst in `app/`: `index.html`, `style.css`, JavaScript-Module nach dem Aufbau von V9 (`core`, `data`, `map`, `customer`, `truck`, `admin`, `boot`). PWA-Dateien aus V6 übernehmen (Manifest, Icons, Service Worker, `_headers`).
-- [ ] Oberfläche und Abläufe aus `vorlage/artefakt-v9` übernehmen: Liste, Truck-Seite, Warenkorb, Verfolgen, Bestellungen, Profil, Truck-Portal, Admin.
-- [ ] Kartenmodul neu mit MapLibre und OpenFreeMap: Foto-Marker, Zusammenfassen bei kleinem Massstab, eigener Standort, Auswahl auf der Karte, Mini-Karten im Portal. Zoom bis auf Strassenebene.
-- [ ] Echtes GPS mit sauberem Rückfall auf Ortssuche. Die Gemeindeliste aus `ch.json` (Feld `munilabels`) als kleine Datei übernehmen.
-- [ ] Datenmodul mit klarer Schnittstelle und einer Demo-Umsetzung im Browser, damit Phase 2 nur dieses Modul austauscht.
-- [ ] Tests aus `vorlage/artefakt-v9/tests` sinngemäss übertragen (Kundenablauf Desktop und Handy).
+- [x] Grundgerüst in `app/`: `index.html`, `style.css`, JavaScript-Module nach dem Aufbau von V9 (`core`, `data`, `map`, `customer`, `truck`, `admin`, `boot`). PWA-Dateien aus V6 übernehmen (Manifest, Icons, Service Worker, `_headers`).
+- [x] Oberfläche und Abläufe übernehmen: Liste, Truck-Seite, Warenkorb, Verfolgen, Bestellungen, Profil, Truck-Portal, Admin.
+- [x] Kartenmodul neu mit MapLibre und OpenFreeMap: Foto-Marker, Zusammenfassen bei kleinem Massstab, eigener Standort, Auswahl auf der Karte, Mini-Karten im Portal. Zoom bis auf Strassenebene.
+- [x] Echtes GPS mit sauberem Rückfall auf Ortssuche. Ortsliste als `app/data/orte.json` (4556 Orte, 182 KB).
+- [x] Datenmodul mit klarer Schnittstelle und einer Demo-Umsetzung im Browser, damit Phase 2 nur dieses Modul austauscht.
+- [x] Tests: `tests/kunde.spec.js`, `tests/portal.spec.js`, `tests/regeln.spec.js`, je auf Desktop und Handy.
 
 Erfolg: Lokal im Browser bedienbar auf 1440 px und 390 px, hell und dunkel. Karte zeigt Strassen und Hausnummern. Beispiel-Bestellung läuft von Auswahl bis Abholung. Keine Fehler in der Konsole.
+
+Geprüft am 04.12.2026: Screenshots Desktop 1440 px und Handy 390 px, je hell und dunkel, angeschaut. Konsole ohne Fehler. Bestellung von Auswahl bis Abholung durchgespielt.
 
 ## Phase 2: Datenbank und Anmeldung (V11)
 
 Dafür braucht es ein Supabase-Projekt (Region Zürich). Julian legt es an oder meldet sich einmal in der Supabase-CLI an. Schlüssel nie in den Chat.
 
-- [ ] Schema in `supabase/` nach dem Datenmodell in `CLAUDE.md`. Ausgangspunkt: `vorlage/app-v6/supabase/schema.sql`.
+- [ ] Schema in `supabase/` nach dem Datenmodell in `CLAUDE.md`. Die Schnittstelle in `app/js/data.js` gibt vor, was es können muss.
 - [ ] Zugriffsregeln (RLS) für jede Tabelle. Bestellen, Status ändern und Platz buchen als Datenbank-Funktionen, die Preise und Rechte prüfen.
 - [ ] Anmeldung: Kunden anonym, Trucks und Admin per E-Mail-Link.
 - [ ] Datenmodul auf Supabase umstellen, Live-Updates für Trucks, Standorte und Bestellstatus.
@@ -61,9 +63,19 @@ Erfolg: Die App läuft unter der eigenen Adresse, ein Fremder kann ohne Konto be
 - Cloudflare Pages mit GitHub verbinden und die Domain kaufen (Phase 3).
 - Impressum und Datenschutz liefern und prüfen lassen (Phase 3).
 
+## Erkenntnisse
+
+- 04.12.2026: Der Ordner `vorlage/` ist nicht im Repo. Aussehen und Abläufe sind aus dem Design-Abschnitt in `CLAUDE.md` und den Notizen zu V7, V8 und V9 im Wissenszentrum neu aufgebaut. `vorlage/artefakt-v9/style.css` liegt nicht vor, deshalb ist `app/style.css` die neue Massgabe.
+- 04.12.2026: MapLibre 5.6.1, Inter und die Kartenstile liegen in `app/lib/` und `app/schrift/`. Die App ruft im Betrieb nur `tiles.openfreemap.org` auf, sonst nichts von aussen. `app/_headers` erlaubt per CSP genau das.
+- 04.12.2026: Das Zusammenfassen der Marker rechnet die App selbst auf einem Pixelraster, kein Supercluster. Marker brauchen `position` von MapLibre, eigenes `position` bricht die Lage.
+- 04.12.2026: `[hidden] { display: none !important; }` ist nötig, sonst überschreibt eine Ansichtsregel das Attribut und legt eine weisse Fläche über alles.
+- 04.12.2026: Playwright nutzt den vorinstallierten Chromium über `executablePath`, weil die mitgelieferte Version nicht passt.
+
 ## Entscheide
 
 - 04.12.2026: Eigene App statt Artefakt. Technik: statische PWA, MapLibre mit OpenFreeMap, Supabase, Cloudflare Pages, GitHub.
 - 04.12.2026: Die Verschlüsselung der Bestellungen aus V9 fällt weg. Die Zugriffsregeln der Datenbank schützen sie besser.
 - 04.12.2026: Der WhatsApp-Weg aus V9 fällt weg, weil in der echten App jeder bestellen kann.
 - 04.12.2026: Platzvergabe erzwingt die Datenbank (ein Truck pro Platz und Tag), nicht mehr der Browser.
+- 04.12.2026: Kundendaten liegen in Phase 1 im `localStorage` unter `truckify.`. In Phase 2 ersetzt Supabase nur `app/js/data.js`.
+- 04.12.2026: `app/js/data.js` rechnet Preis, Total und Abholnummer selbst und ignoriert Beträge vom Aufrufer, damit Phase 2 dieselbe Schnittstelle in Datenbank-Funktionen abbilden kann.

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Truckify">
+  <rect width="512" height="512" fill="#000"/>
+  <g transform="translate(256 256) scale(0.76) translate(-256 -256)">
+    <g fill="none" stroke="#fff" stroke-width="26" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M108 316V176h168v140"/>
+      <path d="M276 226h58l44 54v36"/>
+      <path d="M108 316h22M196 316h44M300 316h18"/>
+    </g>
+    <circle cx="162" cy="340" r="30" fill="none" stroke="#fff" stroke-width="26"/>
+    <circle cx="348" cy="340" r="30" fill="none" stroke="#fff" stroke-width="26"/>
+  </g>
+</svg>

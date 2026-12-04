@@ -1,0 +1,129 @@
+import { test, expect } from '@playwright/test';
+
+async function alsTruck(page) {
+  await page.goto('/index.html#/portal');
+  await expect(page.getByRole('heading', { name: 'Truck wählen' })).toBeVisible({ timeout: 15000 });
+  const name = await page.locator('.feldkarte .reihe:visible').first().locator('.reihe-titel').first().textContent();
+  await page.locator('.feldkarte .reihe:visible').first().click();
+  await expect(page.locator('h1.t1')).toHaveText(name.trim());
+  return name.trim();
+}
+
+test.describe('Truck-Portal', () => {
+  test('Anmelden und Tabs öffnen', async ({ page }) => {
+    await alsTruck(page);
+    for (const tab of ['Tagesmenü', 'Standort', 'Profil', 'Bestellungen']) {
+      await page.getByRole('tab', { name: tab }).click();
+      await expect(page.getByRole('tab', { name: tab })).toHaveAttribute('aria-selected', 'true');
+    }
+  });
+
+  test('Gericht anlegen, ändern und löschen', async ({ page }) => {
+    await alsTruck(page);
+    await page.getByRole('tab', { name: 'Tagesmenü' }).click();
+    await page.getByRole('button', { name: 'Gericht hinzufügen' }).click();
+
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible();
+    await dialog.locator('input[type="text"]').first().fill('Prüfgericht');
+    await dialog.locator('input[inputmode="decimal"]').fill('13.40');
+    await dialog.getByRole('button', { name: 'Speichern' }).click();
+
+    await expect(page.getByText('Prüfgericht').first()).toBeVisible();
+    await expect(page.getByText("CHF 13.40").first()).toBeVisible();
+
+    await page.getByRole('heading', { name: 'Alle Gerichte' })
+      .locator('xpath=following-sibling::div[1]')
+      .locator('.reihe', { hasText: 'Prüfgericht' }).click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await page.getByRole('dialog').getByRole('button', { name: 'Löschen' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Löschen' }).click();
+    await expect(page.getByText('Prüfgericht')).toHaveCount(0);
+  });
+
+  test('Standort auf einen Platz des Betreibers setzen', async ({ page }) => {
+    await alsTruck(page);
+    await page.getByRole('tab', { name: 'Standort' }).click();
+    await page.getByRole('button', { name: 'Ändern' }).first().click();
+
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole('tab', { name: 'Platz des Betreibers' }).click();
+    await dialog.locator('.feldkarte .reihe').first().click();
+    const adresse = (await dialog.locator('.feldkarte .reihe').first().locator('.reihe-titel').first().textContent()).trim();
+    await dialog.getByRole('button', { name: 'Speichern' }).click();
+
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page.getByText(adresse).first()).toBeVisible();
+  });
+
+  test('Bestellung annehmen und bereit melden', async ({ page }) => {
+    // Zuerst als Kunde bestellen
+    await page.goto('/index.html');
+    await expect(page.locator('.truck-reihe').first()).toBeVisible({ timeout: 15000 });
+
+    const bestellt = await page.evaluate(async () => {
+      const { daten } = await import('./js/data.js');
+      const heute = new Date().toISOString().slice(0, 10);
+      const eintraege = await daten.entdecken(heute);
+      const passend = eintraege.find((e) => e.offen && e.truck.vorbestellung && e.menuVorschau.length);
+      if (!passend) return null;
+      const posten = (await daten.tagesmenu(passend.truck.id, heute))[0];
+      const zeit = new Date();
+      zeit.setMinutes(zeit.getMinutes() + 20);
+      const b = await daten.bestellen({
+        truckId: passend.truck.id,
+        posten: [{ menuPostenId: posten.id, menge: 1 }],
+        abholzeit: zeit.toISOString(),
+        vorname: 'Testine'
+      });
+      return { truckName: passend.truck.name, nummer: b.nummer };
+    });
+    expect(bestellt, 'kein offener Truck für die Bestellung').not.toBeNull();
+
+    await page.goto('/index.html#/portal');
+    await expect(page.getByRole('heading', { name: 'Truck wählen' })).toBeVisible();
+    await page.locator('.feldkarte .reihe', { hasText: bestellt.truckName }).first().click();
+
+    await expect(page.getByText(`#${bestellt.nummer}`)).toBeVisible();
+    await page.getByRole('button', { name: 'Annehmen' }).first().click();
+    await expect(page.getByRole('button', { name: 'Bereit melden' }).first()).toBeVisible();
+    await page.getByRole('button', { name: 'Bereit melden' }).first().click();
+    await expect(page.getByRole('button', { name: 'Abgeholt' }).first()).toBeVisible();
+
+    // Der Kunde sieht den neuen Status
+    await page.goto('/index.html#/bestellungen');
+    await expect(page.getByText('Bereit').first()).toBeVisible();
+  });
+});
+
+test.describe('Verwaltung', () => {
+  test('Anmelden, Plätze und Trucks sehen', async ({ page }) => {
+    await page.goto('/index.html#/admin');
+    await page.getByRole('button', { name: 'Als Betreiber anmelden' }).click();
+    await expect(page.locator('h1.t1')).toHaveText('Verwaltung');
+    await expect(page.locator('.feldkarte .reihe:visible').first()).toBeVisible();
+
+    await page.getByRole('tab', { name: 'Trucks' }).click();
+    await expect(page.getByText('Geprüft').first()).toBeVisible();
+
+    await page.getByRole('tab', { name: 'Einstellungen' }).click();
+    await expect(page.getByRole('button', { name: 'Beispiel-Daten entfernen' })).toBeVisible();
+  });
+
+  test('Platz anlegen', async ({ page }) => {
+    await page.goto('/index.html#/admin');
+    await page.getByRole('button', { name: 'Als Betreiber anmelden' }).click();
+    await page.getByRole('button', { name: 'Platz anlegen' }).click();
+
+    const dialog = page.getByRole('dialog');
+    await dialog.locator('input[type="text"]').first().fill('Prüfplatz 1, 6300 Zug');
+    await dialog.locator('input[type="number"]').fill('42');
+    // Punkt auf der Karte setzen
+    await dialog.locator('.mini-karte canvas').click({ position: { x: 120, y: 100 } });
+    await dialog.getByRole('button', { name: 'Speichern' }).click();
+
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page.getByText('Prüfplatz 1, 6300 Zug')).toBeVisible();
+  });
+});

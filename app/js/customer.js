@@ -1,0 +1,1075 @@
+// Kundenansichten: Entdecken, Truck, Warenkorb, Verfolgen, Bestellungen, Profil.
+
+import {
+  h, $, $$, esc, chf, datum, uhr, isoTag, tagName, relativ, distanz, distanzText, gehzeit,
+  istOffen, zeitAmTag, zeichen, seitenKopf, leerZustand, reihe, meldung, fenster, frage,
+  ablage, begrenzen
+} from './core.js';
+import { daten, STATUS_TEXT, OFFENE_STATUS, MAX_OFFEN } from './data.js';
+import { miniKarte, routeUrl, SCHWEIZ } from './map.js';
+
+const NAH = 25000; // bis hier gilt ein Truck als in der Nähe
+
+/* ---------- Warenkorb ---------- */
+
+export const korb = {
+  lies() {
+    const k = ablage.lies('korb');
+    if (!k || !k.truckId || !Array.isArray(k.posten) || !k.posten.length) return null;
+    if (k.tag !== isoTag()) { ablage.weg('korb'); return null; }
+    return k;
+  },
+  setze(truckId, posten) {
+    const sauber = posten.filter((p) => p.menge > 0);
+    if (!sauber.length) { ablage.weg('korb'); return null; }
+    const k = { truckId, tag: isoTag(), posten: sauber };
+    ablage.schreib('korb', k);
+    return k;
+  },
+  leeren() { ablage.weg('korb'); },
+  anzahl() {
+    const k = korb.lies();
+    return k ? k.posten.reduce((s, p) => s + p.menge, 0) : 0;
+  }
+};
+
+/* ---------- Entdecken ---------- */
+
+export async function ansichtEntdecken(ctx) {
+  const { zustand, router } = ctx;
+  const tag = isoTag();
+  const eintraege = await daten.entdecken(tag);
+  const ort = zustand.get().ort;
+
+  const mitWeg = eintraege.map((e) => ({
+    ...e,
+    meter: ort && e.plan ? distanz(ort, { lat: e.plan.lat, lon: e.plan.lon }) : null
+  }));
+
+  // Offene zuerst, dann nach Nähe, dann nach Name.
+  mitWeg.sort((a, b) => {
+    if (a.offen !== b.offen) return a.offen ? -1 : 1;
+    if (a.meter !== null && b.meter !== null) return a.meter - b.meter;
+    if (a.meter !== null) return -1;
+    if (b.meter !== null) return 1;
+    return a.truck.name.localeCompare(b.truck.name, 'de-CH');
+  });
+
+  const mitStandort = mitWeg.filter((e) => e.plan);
+  const nah = ort ? mitStandort.filter((e) => e.meter !== null && e.meter <= NAH) : mitStandort;
+  const weit = ort ? mitStandort.filter((e) => e.meter === null || e.meter > NAH) : [];
+
+  const wurzel = h('div', { class: 'block' });
+
+  // Standort-Zeile
+  wurzel.append(standortZeile(ctx, ort));
+
+  if (!mitStandort.length) {
+    wurzel.append(leerZustand(
+      'Heute steht kein Truck',
+      'Für heute hat sich kein Truck eingetragen. Morgen wieder vorbeischauen.'
+    ));
+  } else {
+    const offenAnzahl = nah.filter((e) => e.offen).length;
+    wurzel.append(
+      h('div', { class: 'block', style: 'gap:4px' },
+        h('h2', { class: 't2', text: ort ? 'In der Nähe' : 'Heute unterwegs' }),
+        h('p', { class: 'klein gedimmt' },
+          `${nah.length} ${nah.length === 1 ? 'Truck' : 'Trucks'}`,
+          offenAnzahl ? ` · ${offenAnzahl} jetzt offen` : null
+        )
+      )
+    );
+    wurzel.append(truckListe(nah, ctx));
+
+    if (weit.length) {
+      wurzel.append(h('div', { class: 'block', style: 'gap:4px;margin-top:20px' },
+        h('h2', { class: 't3', text: 'Weiter weg' }),
+        h('p', { class: 'klein gedimmt', text: `mehr als ${Math.round(NAH / 1000)} km entfernt` })
+      ));
+      wurzel.append(truckListe(weit, ctx));
+    }
+  }
+
+  const k = korb.lies();
+  if (k) {
+    const t = eintraege.find((e) => e.truck.id === k.truckId);
+    wurzel.append(
+      h('div', { class: 'korb-balken' },
+        h('button', {
+          class: 'knopf knopf-haupt', type: 'button',
+          onclick: () => router.geh('warenkorb')
+        }, `Warenkorb ansehen (${korb.anzahl()})`)
+      )
+    );
+    if (t) wurzel.querySelector('.korb-balken').before(h('div', { style: 'height:4px' }));
+  }
+
+  return {
+    art: 'entdecken',
+    titel: 'Truckify',
+    el: wurzel,
+    kartenPunkte: mitStandort.map((e) => ({
+      id: e.truck.id, lat: e.plan.lat, lon: e.plan.lon,
+      name: e.truck.name, foto: e.truck.foto, offen: e.offen
+    }))
+  };
+}
+
+function truckListe(eintraege, ctx) {
+  const liste = h('div', { class: 'truck-liste' });
+  for (const e of eintraege) liste.append(truckReihe(e, ctx));
+  return liste;
+}
+
+function truckReihe(e, ctx) {
+  const { truck, plan, offen, meter, menuVorschau, abPreis } = e;
+  const bis = plan ? `bis ${plan.bis}` : '';
+  const stueck = [
+    truck.kueche,
+    meter !== null ? distanzText(meter) : null
+  ].filter(Boolean);
+
+  return h('button', {
+    class: 'truck-reihe', type: 'button',
+    'aria-current': ctx.zustand.get().gewaehlt === truck.id ? 'true' : null,
+    dataset: { truck: truck.id },
+    onclick: () => ctx.router.geh(`truck/${truck.id}`),
+    onmouseenter: () => ctx.karteWaehlen?.(truck.id),
+    onmouseleave: () => ctx.karteWaehlen?.(null)
+  },
+    h('div', { class: 'truck-foto' },
+      truck.foto
+        ? h('img', { src: truck.foto, alt: '', loading: 'lazy', decoding: 'async' })
+        : h('div', { class: 'truck-foto-leer' })
+    ),
+    h('div', { class: 'truck-text' },
+      h('div', { class: 'truck-kopf' },
+        h('span', { class: 'truck-name kappen', text: truck.name })
+      ),
+      h('div', { class: 'truck-zeile' },
+        stueck.map((s, i) => [i ? h('span', { class: 'trenn', text: '·' }) : null, h('span', { text: s })])
+      ),
+      menuVorschau.length
+        ? h('div', { class: 'truck-menu kappen', text: menuVorschau.map((m) => m.name).join(', ') })
+        : h('div', { class: 'truck-menu gedimmt-2', text: 'Kein Tagesmenü eingetragen' }),
+      h('div', { class: 'truck-marken' },
+        offen
+          ? h('span', { class: 'marke marke-offen' }, h('span', { class: 'punkt' }), `Offen ${bis}`)
+          : h('span', { class: 'marke' }, plan ? `${plan.von} bis ${plan.bis}` : 'Heute geschlossen'),
+        plan?.ausverkauft ? h('span', { class: 'marke marke-rot', text: 'Ausverkauft' }) : null,
+        abPreis !== null ? h('span', { class: 'marke', text: `ab ${chf(abPreis)}` }) : null
+      )
+    )
+  );
+}
+
+/* ---------- Standort ---------- */
+
+function standortZeile(ctx, ort) {
+  const text = ort ? ort.name || 'Mein Standort' : 'Standort nicht gesetzt';
+  return h('div', { class: 'feldkarte' },
+    reihe({
+      titel: text,
+      text: ort ? 'Liste und Karte richten sich nach diesem Ort' : 'Für Distanzen und die Reihenfolge',
+      pfeil: true,
+      aufKlick: () => standortFenster(ctx)
+    })
+  );
+}
+
+export function standortFenster(ctx) {
+  const { zustand } = ctx;
+  const treffer = h('div', { class: 'feldkarte', style: 'margin-top:10px' });
+  const hinweis = h('p', { class: 'klein gedimmt', style: 'margin-top:8px' });
+
+  const feld = h('input', {
+    class: 'feld', type: 'search', placeholder: 'Ort oder Postleitzahl', autocomplete: 'off',
+    'aria-label': 'Ort suchen'
+  });
+
+  let zu;
+  const waehlen = (ort) => {
+    zustand.setze({ ort });
+    ablage.schreib('ort', ort);
+    meldung(`Standort: ${ort.name}`);
+    zu();
+    ctx.neuZeichnen();
+    ctx.karteFliegen?.(ort);
+  };
+
+  let lauf = 0;
+  const suchen = async () => {
+    const eigene = ++lauf;
+    const text = feld.value.trim();
+    treffer.replaceChildren();
+    hinweis.textContent = '';
+    if (text.length < 2) return;
+    try {
+      const orte = await daten.orteSuchen(text);
+      if (eigene !== lauf) return;
+      if (!orte.length) { hinweis.textContent = 'Kein Ort gefunden.'; return; }
+      for (const o of orte) {
+        treffer.append(reihe({
+          titel: o.name,
+          text: `${o.plz} ${o.kt}`,
+          pfeil: true,
+          aufKlick: () => waehlen({ lat: o.lat, lon: o.lon, name: `${o.name} ${o.kt}`, quelle: 'ort' })
+        }));
+      }
+    } catch {
+      if (eigene === lauf) hinweis.textContent = 'Die Ortsliste konnte nicht geladen werden.';
+    }
+  };
+  feld.addEventListener('input', suchen);
+
+  const gpsKnopf = h('button', { class: 'knopf knopf-haupt knopf-breit', type: 'button' },
+    zeichen('standort'), 'Mein Standort verwenden');
+
+  gpsKnopf.addEventListener('click', async () => {
+    gpsKnopf.disabled = true;
+    gpsKnopf.textContent = 'Standort wird gesucht ...';
+    try {
+      const ort = await gpsHolen();
+      waehlen({ ...ort, name: 'Mein Standort', quelle: 'gps' });
+    } catch (e) {
+      gpsKnopf.disabled = false;
+      gpsKnopf.replaceChildren(zeichen('standort'), document.createTextNode('Nochmals versuchen'));
+      hinweis.textContent = e.message;
+    }
+  });
+
+  const karteKnopf = h('button', {
+    class: 'knopf knopf-rand knopf-breit', type: 'button',
+    onclick: () => {
+      zu();
+      ctx.ortAufKarteWaehlen?.();
+      meldung('Auf die Karte tippen, um den Ort zu setzen');
+    }
+  }, zeichen('karte'), 'Auf der Karte wählen');
+
+  zu = fenster({
+    titel: 'Standort',
+    rumpf: h('div', { class: 'block' },
+      gpsKnopf,
+      ctx.art === 'desktop' || ctx.art === 'handy' ? karteKnopf : null,
+      h('div', { class: 'trenner', style: 'margin:4px 0' }),
+      feld,
+      treffer,
+      hinweis
+    )
+  });
+  setTimeout(() => feld.focus(), 60);
+}
+
+export function gpsHolen() {
+  return new Promise((loese, brich) => {
+    if (!navigator.geolocation) {
+      brich(new Error('Dieses Gerät kennt keinen Standort. Ort von Hand suchen.'));
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      (p) => loese({ lat: p.coords.latitude, lon: p.coords.longitude }),
+      (f) => {
+        const texte = {
+          1: 'Der Standort ist gesperrt. Ort von Hand suchen oder in den Einstellungen erlauben.',
+          2: 'Der Standort ist nicht verfügbar. Ort von Hand suchen.',
+          3: 'Die Suche nach dem Standort hat zu lange gedauert.'
+        };
+        brich(new Error(texte[f.code] || 'Der Standort konnte nicht ermittelt werden.'));
+      },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 }
+    );
+  });
+}
+
+/* ---------- Truck-Seite ---------- */
+
+export async function ansichtTruck(ctx, truckId) {
+  const { zustand, router } = ctx;
+  const tag = isoTag();
+  let truck;
+  try { truck = await daten.truck(truckId); }
+  catch { return fehlerAnsicht(ctx, 'Truck nicht gefunden', 'Dieser Truck steht nicht mehr zur Verfügung.'); }
+  if (truck.ausgeblendet || !truck.geprueft) {
+    return fehlerAnsicht(ctx, 'Truck nicht verfügbar', 'Dieser Truck ist zurzeit nicht sichtbar.');
+  }
+
+  const [plaene, posten, bewertungen] = await Promise.all([
+    daten.planFuerTruck(truckId),
+    daten.tagesmenu(truckId, tag),
+    daten.reviews(truckId)
+  ]);
+  const plan = plaene.find((p) => p.tag === tag) || null;
+  const naechster = plaene.filter((p) => p.tag > tag).sort((a, b) => a.tag.localeCompare(b.tag))[0] || null;
+  const offen = istOffen(plan);
+  const ort = zustand.get().ort;
+  const meter = ort && plan ? distanz(ort, { lat: plan.lat, lon: plan.lon }) : null;
+
+  // Warenkorb nur für diesen Truck
+  const bestehend = korb.lies();
+  const mengen = new Map(
+    bestehend && bestehend.truckId === truckId ? bestehend.posten.map((p) => [p.menuPostenId, p.menge]) : []
+  );
+
+  const wurzel = h('div', { class: 'block' });
+
+  // Foto
+  wurzel.append(
+    h('div', { class: 'held' },
+      truck.foto
+        ? h('img', { class: 'held-foto', src: truck.foto, alt: `Foto von ${truck.name}` })
+        : h('div', { class: 'held-leer' })
+    )
+  );
+
+  // Kopf
+  wurzel.append(
+    h('div', { class: 'block', style: 'gap:6px' },
+      h('h1', { class: 't1', text: truck.name }),
+      h('div', { class: 'truck-zeile' },
+        [truck.kueche, meter !== null ? distanzText(meter) : null, bewertungText(bewertungen)]
+          .filter(Boolean)
+          .map((s, i) => [i ? h('span', { class: 'trenn', text: '·' }) : null, h('span', { text: s })])
+      ),
+      h('div', { class: 'truck-marken' },
+        offen
+          ? h('span', { class: 'marke marke-offen' }, h('span', { class: 'punkt' }), `Offen bis ${plan.bis}`)
+          : h('span', { class: 'marke', text: plan ? `Heute ${plan.von} bis ${plan.bis}` : 'Heute geschlossen' }),
+        plan?.ausverkauft ? h('span', { class: 'marke marke-rot', text: 'Ausverkauft' }) : null,
+        !truck.vorbestellung ? h('span', { class: 'marke', text: 'Keine Vorbestellung' }) : null
+      ),
+      truck.beschreibung ? h('p', { class: 'gedimmt', text: truck.beschreibung }) : null
+    )
+  );
+
+  // Standort
+  if (plan) {
+    const kartenHalter = h('div', { class: 'mini-karte' });
+    wurzel.append(
+      h('div', { class: 'block', style: 'gap:8px' },
+        h('h2', { class: 't3', text: 'Standort heute' }),
+        kartenHalter,
+        h('div', { class: 'feldkarte' },
+          reihe({
+            titel: plan.adresse,
+            text: [gehzeit(meter), `${plan.von} bis ${plan.bis}`].filter(Boolean).join(' · ')
+          })
+        ),
+        h('a', {
+          class: 'knopf knopf-rand knopf-breit',
+          href: routeUrl({ lat: plan.lat, lon: plan.lon, adresse: plan.adresse }),
+          target: '_blank', rel: 'noopener noreferrer'
+        }, zeichen('karte'), 'Route anzeigen')
+      )
+    );
+    ctx.nachAnzeige(() => miniKarte(kartenHalter, {
+      lat: plan.lat, lon: plan.lon, thema: ctx.thema(), foto: truck.foto
+    }));
+  } else if (naechster) {
+    wurzel.append(h('div', { class: 'feldkarte' },
+      reihe({ titel: `Nächster Standort ${tagName(naechster.tag)}`, text: `${naechster.adresse} · ${naechster.von} bis ${naechster.bis}` })
+    ));
+  }
+
+  // Tagesmenü
+  const menuBlock = h('div', { class: 'block', style: 'gap:8px' },
+    h('h2', { class: 't3', text: `Tagesmenü ${tagName(tag)}` })
+  );
+  if (!posten.length) {
+    menuBlock.append(h('p', { class: 'gedimmt', text: 'Für heute ist kein Menü eingetragen.' }));
+  } else {
+    const liste = h('div');
+    const balken = h('div', { class: 'korb-balken', hidden: true });
+
+    const neuRechnen = () => {
+      const zeilen = [...mengen.entries()]
+        .filter(([, m]) => m > 0)
+        .map(([menuPostenId, menge]) => ({ menuPostenId, menge }));
+      const total = zeilen.reduce((s, z) => {
+        const p = posten.find((x) => x.id === z.menuPostenId);
+        return s + (p ? p.preis * z.menge : 0);
+      }, 0);
+      const stueck = zeilen.reduce((s, z) => s + z.menge, 0);
+      if (!zeilen.length) {
+        korb.leeren();
+        balken.hidden = true;
+        ctx.korbGeaendert?.();
+        return;
+      }
+      korb.setze(truckId, zeilen);
+      balken.hidden = false;
+      balken.replaceChildren(
+        h('div', { style: 'flex:0 0 auto' },
+          h('div', { class: 'klein gedimmt', text: `${stueck} ${stueck === 1 ? 'Stück' : 'Stück'}` }),
+          h('div', { class: 't4 zahl', text: chf(total) })
+        ),
+        h('button', {
+          class: 'knopf knopf-haupt', type: 'button',
+          onclick: () => ctx.router.geh('warenkorb')
+        }, 'Weiter')
+      );
+      ctx.korbGeaendert?.();
+    };
+
+    const kannBestellen = truck.vorbestellung && offen && !plan.ausverkauft;
+
+    for (const p of posten) {
+      const anzahlEl = h('span', { class: 'anzahl zahl', text: String(mengen.get(p.id) || 0) });
+      const minus = h('button', { type: 'button', 'aria-label': `${p.name}: eins weniger`, text: '−' });
+      const plus = h('button', { type: 'button', 'aria-label': `${p.name}: eins mehr`, text: '+' });
+      const setzen = (n) => {
+        const neu = Math.max(0, Math.min(20, n));
+        if (neu === 0) mengen.delete(p.id); else mengen.set(p.id, neu);
+        anzahlEl.textContent = String(neu);
+        minus.disabled = neu === 0;
+        plus.disabled = neu >= 20;
+        neuRechnen();
+      };
+      minus.addEventListener('click', () => setzen((mengen.get(p.id) || 0) - 1));
+      plus.addEventListener('click', () => setzen((mengen.get(p.id) || 0) + 1));
+      minus.disabled = !(mengen.get(p.id) > 0);
+
+      liste.append(
+        h('div', { class: `menu-posten${p.verfuegbar ? '' : ' menu-posten-aus'}` },
+          h('div', { class: 'menu-posten-text' },
+            h('div', { style: 'font-weight:560' }, p.name),
+            p.beschreibung ? h('div', { class: 'klein gedimmt', text: p.beschreibung }) : null,
+            h('div', { class: 'klein zahl', text: p.verfuegbar ? chf(p.preis) : `${chf(p.preis)} · heute aus` })
+          ),
+          p.verfuegbar && kannBestellen
+            ? h('div', { class: 'mengen' }, minus, anzahlEl, plus)
+            : null
+        )
+      );
+    }
+    menuBlock.append(liste);
+
+    if (!truck.vorbestellung) {
+      menuBlock.append(hinweisKasten('Dieser Truck nimmt keine Vorbestellungen. Vor Ort bestellen.',
+        truck.telefon ? { text: 'Anrufen', href: `tel:${truck.telefon.replace(/\s/g, '')}` } : null));
+    } else if (plan?.ausverkauft) {
+      menuBlock.append(hinweisKasten('Dieser Truck ist für heute ausverkauft.'));
+    } else if (!offen) {
+      menuBlock.append(hinweisKasten(plan
+        ? `Vorbestellen ist von ${plan.von} bis ${plan.bis} möglich.`
+        : 'Dieser Truck steht heute nirgends.'));
+    }
+    menuBlock.append(balken);
+    neuRechnen();
+  }
+  wurzel.append(menuBlock);
+
+  // Angaben
+  const angaben = h('div', { class: 'feldkarte' });
+  if (truck.zahlung?.length) {
+    const namen = { bar: 'Bargeld', twint: 'Twint', karte: 'Karte' };
+    angaben.append(reihe({ titel: 'Zahlung vor Ort', text: truck.zahlung.map((z) => namen[z] || z).join(', ') }));
+  }
+  if (truck.telefon) {
+    angaben.append(h('a', { class: 'reihe', href: `tel:${truck.telefon.replace(/\s/g, '')}`, style: 'color:inherit' },
+      h('div', { class: 'reihe-inhalt' },
+        h('div', { style: 'font-weight:560', text: 'Telefon' }),
+        h('div', { class: 'klein gedimmt', text: truck.telefon })
+      ),
+      h('span', { class: 'reihe-pfeil' }, zeichen('telefon'))
+    ));
+  }
+  angaben.append(reihe({
+    titel: 'Diesen Truck melden',
+    text: 'Falsche Angaben, Hygiene oder etwas anderes',
+    pfeil: true,
+    aufKlick: () => meldeFenster(truckId)
+  }));
+  wurzel.append(h('div', { class: 'block', style: 'gap:8px' }, h('h2', { class: 't3', text: 'Angaben' }), angaben));
+
+  // Bewertungen
+  wurzel.append(await bewertungsBlock(ctx, truck, bewertungen));
+
+  return {
+    art: 'seite',
+    titel: truck.name,
+    zurueck: true,
+    el: wurzel,
+    gewaehlt: truckId,
+    kartenFokus: plan ? { lat: plan.lat, lon: plan.lon } : null
+  };
+}
+
+function hinweisKasten(text, aktion) {
+  return h('div', {
+    class: 'feldkarte', style: 'padding:14px'
+  },
+    h('p', { class: 'klein gedimmt', text }),
+    aktion ? h('a', { class: 'knopf knopf-rand knopf-s', href: aktion.href, style: 'margin-top:10px' }, aktion.text) : null
+  );
+}
+
+function bewertungText(bewertungen) {
+  if (!bewertungen.length) return null;
+  const m = bewertungen.reduce((s, r) => s + r.sterne, 0) / bewertungen.length;
+  return `${m.toFixed(1)} von 5 (${bewertungen.length})`;
+}
+
+async function bewertungsBlock(ctx, truck, bewertungen) {
+  const meine = (await daten.meineBestellungen()).filter((b) => b.truckId === truck.id && b.status === 'abgeholt');
+  const block = h('div', { class: 'block', style: 'gap:8px' }, h('h2', { class: 't3', text: 'Bewertungen' }));
+  if (!bewertungen.length) {
+    block.append(h('p', { class: 'gedimmt', text: 'Noch keine Bewertung.' }));
+  } else {
+    const karte = h('div', { class: 'feldkarte' });
+    for (const r of bewertungen.slice(0, 10)) {
+      karte.append(reihe({
+        titel: `${r.sterne} von 5`,
+        text: r.text || datum(r.zeit),
+        rechts: h('span', { class: 'klein gedimmt-2', text: datum(r.zeit) })
+      }));
+    }
+    block.append(karte);
+  }
+  if (meine.length) {
+    block.append(h('button', {
+      class: 'knopf knopf-rand knopf-breit', type: 'button',
+      onclick: () => bewertenFenster(ctx, truck.id)
+    }, zeichen('stern'), 'Diesen Truck bewerten'));
+  }
+  return block;
+}
+
+function bewertenFenster(ctx, truckId) {
+  let gewaehlt = 0;
+  const knoepfe = [];
+  const zeile = h('div', { style: 'display:flex;gap:6px' });
+  for (let i = 1; i <= 5; i++) {
+    const b = h('button', {
+      class: 'knopf knopf-rand', type: 'button', style: 'flex:1 1 0;padding:0',
+      'aria-label': `${i} von 5`, text: String(i)
+    });
+    b.addEventListener('click', () => {
+      gewaehlt = i;
+      knoepfe.forEach((k, n) => k.className = `knopf ${n < i ? 'knopf-haupt' : 'knopf-rand'}`);
+    });
+    knoepfe.push(b);
+    zeile.append(b);
+  }
+  const text = h('textarea', { class: 'feld', placeholder: 'Was war gut, was nicht? (freiwillig)', maxlength: '400' });
+  let zu;
+  const senden = h('button', { class: 'knopf knopf-haupt', type: 'button', text: 'Bewerten' });
+  senden.addEventListener('click', async () => {
+    if (!gewaehlt) { meldung('Zuerst Sterne wählen', 'fehler'); return; }
+    try {
+      await daten.bewerten(truckId, gewaehlt, text.value);
+      meldung('Danke für die Bewertung');
+      zu();
+      ctx.neuZeichnen();
+    } catch (e) { meldung(e.message, 'fehler'); }
+  });
+  zu = fenster({
+    titel: 'Bewerten',
+    rumpf: h('div', { class: 'block' },
+      h('p', { class: 'klein gedimmt', text: '1 ist schlecht, 5 ist sehr gut.' }),
+      zeile, text
+    ),
+    fuss: [senden]
+  });
+}
+
+function meldeFenster(truckId) {
+  const grund = h('select', { class: 'feld' },
+    ...['Falsche Angaben', 'Truck steht nicht da', 'Hygiene', 'Preise stimmen nicht', 'Anderes']
+      .map((g) => h('option', { value: g, text: g }))
+  );
+  const text = h('textarea', { class: 'feld', placeholder: 'Was ist passiert? (freiwillig)', maxlength: '400' });
+  let zu;
+  const senden = h('button', { class: 'knopf knopf-haupt', type: 'button', text: 'Melden' });
+  senden.addEventListener('click', async () => {
+    try {
+      await daten.melden(truckId, grund.value, text.value);
+      meldung('Die Meldung ist beim Betreiber');
+      zu();
+    } catch (e) { meldung(e.message, 'fehler'); }
+  });
+  zu = fenster({
+    titel: 'Truck melden',
+    rumpf: h('div', { class: 'block' },
+      h('div', { class: 'feld-gruppe' }, h('label', { text: 'Grund' }), grund),
+      h('div', { class: 'feld-gruppe' }, h('label', { text: 'Beschreibung' }), text)
+    ),
+    fuss: [senden]
+  });
+}
+
+/* ---------- Warenkorb ---------- */
+
+export async function ansichtWarenkorb(ctx) {
+  const k = korb.lies();
+  if (!k) {
+    return {
+      art: 'seite', titel: 'Warenkorb', zurueck: true,
+      el: leerZustand('Der Warenkorb ist leer', 'Zuerst einen Truck und ein Gericht wählen.',
+        h('button', { class: 'knopf knopf-haupt', type: 'button', onclick: () => ctx.router.geh('') }, 'Trucks ansehen'))
+    };
+  }
+
+  let truck, plan, posten;
+  try {
+    truck = await daten.truck(k.truckId);
+    plan = (await daten.planFuerTruck(k.truckId)).find((p) => p.tag === isoTag()) || null;
+    posten = await daten.tagesmenu(k.truckId, isoTag());
+  } catch {
+    korb.leeren();
+    return fehlerAnsicht(ctx, 'Truck nicht verfügbar', 'Der Warenkorb wurde geleert.');
+  }
+
+  const mengen = new Map(k.posten.map((p) => [p.menuPostenId, p.menge]));
+  const wurzel = h('div', { class: 'block' });
+  const totalEl = h('div', { class: 't2 zahl' });
+  const liste = h('div');
+
+  const neuZeichnen = () => {
+    liste.replaceChildren();
+    let total = 0;
+    for (const [id, menge] of mengen) {
+      const p = posten.find((x) => x.id === id);
+      if (!p) continue;
+      total += p.preis * menge;
+      const anzahlEl = h('span', { class: 'anzahl zahl', text: String(menge) });
+      const minus = h('button', { type: 'button', 'aria-label': `${p.name}: eins weniger`, text: '−' });
+      const plus = h('button', { type: 'button', 'aria-label': `${p.name}: eins mehr`, text: '+', disabled: menge >= 20 });
+      const setzen = (n) => {
+        if (n <= 0) mengen.delete(id); else mengen.set(id, Math.min(20, n));
+        const zeilen = [...mengen.entries()].map(([menuPostenId, m]) => ({ menuPostenId, menge: m }));
+        if (!zeilen.length) { korb.leeren(); ctx.router.geh(''); return; }
+        korb.setze(k.truckId, zeilen);
+        ctx.korbGeaendert?.();
+        neuZeichnen();
+      };
+      minus.addEventListener('click', () => setzen(menge - 1));
+      plus.addEventListener('click', () => setzen(menge + 1));
+
+      liste.append(
+        h('div', { class: 'menu-posten' },
+          h('div', { class: 'menu-posten-text' },
+            h('div', { style: 'font-weight:560', text: p.name }),
+            h('div', { class: 'klein gedimmt zahl', text: `${chf(p.preis)} je Stück` })
+          ),
+          h('div', { class: 'mengen' }, minus, anzahlEl, plus),
+          h('div', { class: 'zahl', style: 'min-width:92px;text-align:right;font-weight:560', text: chf(p.preis * menge) })
+        )
+      );
+    }
+    totalEl.textContent = chf(total);
+  };
+
+  wurzel.append(
+    h('div', { class: 'block', style: 'gap:4px' },
+      h('h1', { class: 't2', text: truck.name }),
+      h('p', { class: 'klein gedimmt', text: plan ? `${plan.adresse} · ${plan.von} bis ${plan.bis}` : 'Kein Standort heute' })
+    ),
+    liste
+  );
+  neuZeichnen();
+
+  // Abholzeit
+  const zeiten = abholZeiten(plan);
+  const zeitFeld = h('select', { class: 'feld' },
+    ...zeiten.map((z) => h('option', { value: z.toISOString(), text: uhr(z) }))
+  );
+  const vorname = h('input', {
+    class: 'feld', type: 'text', placeholder: 'Vorname', maxlength: '40',
+    autocomplete: 'given-name', value: ablage.lies('vorname', '') || ''
+  });
+  const anmerkung = h('textarea', { class: 'feld', placeholder: 'Anmerkung, zum Beispiel ohne Zwiebeln (freiwillig)', maxlength: '200' });
+  const fehlerEl = h('p', { class: 'feld-fehler' });
+
+  wurzel.append(
+    h('div', { class: 'trenner' }),
+    h('div', { class: 'block' },
+      h('h2', { class: 't3', text: 'Abholung' }),
+      zeiten.length
+        ? h('div', { class: 'feld-gruppe' }, h('label', { for: 'abholzeit', text: 'Abholzeit' }), zeitFeld)
+        : hinweisKasten('Für heute ist keine Abholzeit mehr möglich.'),
+      h('div', { class: 'feld-gruppe' }, h('label', { text: 'Vorname' }), vorname),
+      h('div', { class: 'feld-gruppe' }, h('label', { text: 'Anmerkung' }), anmerkung),
+      fehlerEl
+    )
+  );
+
+  const bestellen = h('button', {
+    class: 'knopf knopf-haupt', type: 'button', disabled: !zeiten.length
+  }, 'Bestellen');
+
+  bestellen.addEventListener('click', async () => {
+    fehlerEl.textContent = '';
+    vorname.classList.remove('ist-fehler');
+    const name = vorname.value.trim();
+    if (name.length < 2) {
+      vorname.classList.add('ist-fehler');
+      fehlerEl.textContent = 'Vorname fehlt. Der Truck ruft damit die Bestellung auf.';
+      vorname.focus();
+      return;
+    }
+    bestellen.disabled = true;
+    bestellen.textContent = 'Wird gesendet ...';
+    try {
+      const b = await daten.bestellen({
+        truckId: k.truckId,
+        posten: [...mengen.entries()].map(([menuPostenId, menge]) => ({ menuPostenId, menge })),
+        abholzeit: zeitFeld.value,
+        vorname: name,
+        anmerkung: anmerkung.value
+      });
+      ablage.schreib('vorname', name);
+      korb.leeren();
+      ctx.korbGeaendert?.();
+      ctx.router.geh(`bestellung/${b.id}`);
+      meldung(`Bestellt. Abholnummer ${b.nummer}`);
+    } catch (e) {
+      bestellen.disabled = false;
+      bestellen.textContent = 'Bestellen';
+      fehlerEl.textContent = e.message;
+      if (e.code === 'grenze') {
+        fehlerEl.textContent = `${e.message}. Zuerst eine abholen oder stornieren.`;
+      }
+    }
+  });
+
+  wurzel.append(
+    h('div', { class: 'korb-balken' },
+      h('div', { style: 'flex:0 0 auto' },
+        h('div', { class: 'klein gedimmt', text: 'Total' }),
+        totalEl
+      ),
+      bestellen
+    )
+  );
+
+  return { art: 'seite', titel: 'Warenkorb', zurueck: true, el: wurzel };
+}
+
+/** Abholzeiten im Raster von 5 Minuten, ab 10 Minuten in der Zukunft. */
+function abholZeiten(plan) {
+  if (!plan) return [];
+  const bis = zeitAmTag(plan.tag, plan.bis);
+  const von = zeitAmTag(plan.tag, plan.von);
+  let start = new Date(Math.max(Date.now() + 10 * 60000, von.getTime()));
+  start.setSeconds(0, 0);
+  start.setMinutes(Math.ceil(start.getMinutes() / 5) * 5);
+  const liste = [];
+  for (let t = start.getTime(); t <= bis.getTime() && liste.length < 72; t += 5 * 60000) {
+    liste.push(new Date(t));
+  }
+  return liste;
+}
+
+/* ---------- Bestellung verfolgen ---------- */
+
+const BAHN = [
+  ['neu', 'Bestellt', 'Der Truck hat die Bestellung erhalten'],
+  ['angenommen', 'Angenommen', 'Der Truck kocht'],
+  ['bereit', 'Bereit', 'Zum Abholen bereit'],
+  ['abgeholt', 'Abgeholt', 'Guten Appetit']
+];
+
+export async function ansichtBestellung(ctx, id) {
+  let b;
+  try { b = await daten.bestellung(id); }
+  catch (e) { return fehlerAnsicht(ctx, 'Bestellung nicht gefunden', e.message); }
+
+  const truck = await daten.truck(b.truckId).catch(() => null);
+  const plan = truck ? (await daten.planFuerTruck(b.truckId)).find((p) => p.tag === b.tag) : null;
+  const abgebrochen = ['abgelehnt', 'storniert'].includes(b.status);
+  const wurzel = h('div', { class: 'block' });
+
+  if (abgebrochen) {
+    wurzel.append(
+      h('div', { class: 'nummer-karte' },
+        h('span', { class: 'marke marke-rot', text: STATUS_TEXT[b.status] }),
+        h('p', { class: 'klein gedimmt', style: 'text-align:center;margin-top:6px',
+          text: b.status === 'abgelehnt' ? 'Der Truck konnte die Bestellung nicht annehmen.' : 'Du hast storniert.' })
+      )
+    );
+  } else {
+    wurzel.append(
+      h('div', { class: 'nummer-karte' },
+        h('div', { class: 'klein gedimmt', text: 'Abholnummer' }),
+        h('div', { class: 'nummer', text: String(b.nummer) }),
+        h('div', { class: 'klein gedimmt', text: `${b.vorname} · ${uhr(b.abholzeit)} (${relativ(b.abholzeit)})` })
+      )
+    );
+  }
+
+  // Bahn
+  if (!abgebrochen) {
+    const jetztIndex = BAHN.findIndex(([s]) => s === b.status);
+    const bahn = h('div', { class: 'bahn' });
+    BAHN.forEach(([status, titel, text], i) => {
+      const eintrag = b.verlauf.find((v) => v.status === status);
+      const klasse = i < jetztIndex ? 'erreicht' : i === jetztIndex ? 'erreicht jetzt' : '';
+      bahn.append(
+        h('div', { class: `bahn-schritt ${klasse}` },
+          h('div', { class: 'bahn-spalte' },
+            h('div', { class: 'bahn-kreis' }),
+            i < BAHN.length - 1 ? h('div', { class: 'bahn-strich' }) : null
+          ),
+          h('div', { class: 'bahn-text' },
+            h('div', { style: 'font-weight:560', text: titel }),
+            h('div', { class: 'klein gedimmt', text: eintrag ? `${uhr(eintrag.zeit)} · ${text}` : text })
+          )
+        )
+      );
+    });
+    wurzel.append(bahn);
+  }
+
+  // Truck und Weg
+  if (truck) {
+    const karteHalter = plan ? h('div', { class: 'mini-karte' }) : null;
+    wurzel.append(
+      h('div', { class: 'block', style: 'gap:8px' },
+        h('h2', { class: 't3', text: 'Abholen bei' }),
+        karteHalter,
+        h('div', { class: 'feldkarte' },
+          reihe({
+            titel: truck.name,
+            text: plan ? plan.adresse : 'Kein Standort hinterlegt',
+            pfeil: true,
+            aufKlick: () => ctx.router.geh(`truck/${truck.id}`)
+          }),
+          truck.telefon
+            ? h('a', { class: 'reihe', href: `tel:${truck.telefon.replace(/\s/g, '')}`, style: 'color:inherit' },
+                h('div', { class: 'reihe-inhalt' }, h('div', { style: 'font-weight:560', text: 'Anrufen' }),
+                  h('div', { class: 'klein gedimmt', text: truck.telefon })),
+                h('span', { class: 'reihe-pfeil' }, zeichen('telefon')))
+            : null
+        ),
+        plan
+          ? h('a', {
+              class: 'knopf knopf-rand knopf-breit',
+              href: routeUrl({ lat: plan.lat, lon: plan.lon, adresse: plan.adresse }),
+              target: '_blank', rel: 'noopener noreferrer'
+            }, zeichen('karte'), 'Route anzeigen')
+          : null
+      )
+    );
+    if (karteHalter) {
+      ctx.nachAnzeige(() => miniKarte(karteHalter, { lat: plan.lat, lon: plan.lon, thema: ctx.thema(), foto: truck.foto }));
+    }
+  }
+
+  // Positionen
+  const positionen = h('div', { class: 'feldkarte' });
+  for (const p of b.posten) {
+    positionen.append(reihe({
+      titel: `${p.menge}× ${p.name}`,
+      rechts: h('span', { class: 'zahl', style: 'font-weight:560', text: chf(p.preis * p.menge) })
+    }));
+  }
+  positionen.append(reihe({
+    titel: 'Total',
+    text: 'Zahlung vor Ort',
+    rechts: h('span', { class: 'zahl t4', text: chf(b.total) })
+  }));
+  wurzel.append(
+    h('div', { class: 'block', style: 'gap:8px' },
+      h('h2', { class: 't3', text: 'Bestellung' }),
+      b.anmerkung ? h('p', { class: 'klein gedimmt', text: `Anmerkung: ${b.anmerkung}` }) : null,
+      positionen,
+      h('p', { class: 'klein gedimmt-2', text: `Bestellt am ${datum(b.erstellt)} um ${uhr(b.erstellt)}` })
+    )
+  );
+
+  if (['neu', 'angenommen'].includes(b.status)) {
+    wurzel.append(h('button', {
+      class: 'knopf knopf-rot knopf-breit', type: 'button',
+      onclick: async () => {
+        if (!(await frage({
+          titel: 'Bestellung stornieren?',
+          text: 'Der Truck sieht die Stornierung sofort.',
+          jaText: 'Stornieren', gefaehrlich: true
+        }))) return;
+        try { await daten.stornieren(b.id); meldung('Storniert'); ctx.neuZeichnen(); }
+        catch (e) { meldung(e.message, 'fehler'); }
+      }
+    }, 'Bestellung stornieren'));
+  }
+
+  return { art: 'seite', titel: `Bestellung ${b.nummer}`, zurueck: true, el: wurzel, lebend: true };
+}
+
+/* ---------- Bestellungen ---------- */
+
+export async function ansichtBestellungen(ctx) {
+  const alle = await daten.meineBestellungen();
+  const offene = alle.filter((b) => OFFENE_STATUS.includes(b.status));
+  const alte = alle.filter((b) => !OFFENE_STATUS.includes(b.status));
+  const wurzel = h('div', { class: 'block' });
+
+  if (!alle.length) {
+    return {
+      art: 'entdecken', titel: 'Bestellungen', el: leerZustand(
+        'Noch keine Bestellung',
+        'Wähle einen Truck und bestelle vor. Du siehst hier den Status und die Abholnummer.',
+        h('button', { class: 'knopf knopf-haupt', type: 'button', onclick: () => ctx.router.geh('') }, 'Trucks ansehen')
+      ),
+      kartenPunkte: null
+    };
+  }
+
+  const bauen = (titel, liste) => {
+    if (!liste.length) return null;
+    const karte = h('div', { class: 'feldkarte' });
+    for (const b of liste) {
+      const stueck = b.posten.reduce((s, p) => s + p.menge, 0);
+      karte.append(reihe({
+        titel: b.truckName,
+        text: `${tagName(b.tag)} ${uhr(b.abholzeit)} · ${stueck} ${stueck === 1 ? 'Stück' : 'Stück'} · ${chf(b.total)}`,
+        marke: h('span', {
+          class: `marke ${b.status === 'bereit' ? 'marke-offen' : ['abgelehnt', 'storniert'].includes(b.status) ? 'marke-rot' : 'marke-blau'}`,
+          text: STATUS_TEXT[b.status]
+        }),
+        rechts: OFFENE_STATUS.includes(b.status) ? h('span', { class: 'zahl t4', text: `#${b.nummer}` }) : null,
+        pfeil: true,
+        aufKlick: () => ctx.router.geh(`bestellung/${b.id}`)
+      }));
+    }
+    return h('div', { class: 'block', style: 'gap:8px' }, h('h2', { class: 't3', text: titel }), karte);
+  };
+
+  wurzel.append(h('h1', { class: 't2', text: 'Bestellungen' }));
+  const o = bauen(`Offen (${offene.length} von ${MAX_OFFEN})`, offene);
+  if (o) wurzel.append(o);
+  const a = bauen('Frühere', alte.slice(0, 30));
+  if (a) wurzel.append(a);
+
+  return { art: 'entdecken', titel: 'Bestellungen', el: wurzel, kartenPunkte: null, lebend: true };
+}
+
+/* ---------- Profil ---------- */
+
+export async function ansichtProfil(ctx) {
+  const { zustand } = ctx;
+  const ort = zustand.get().ort;
+  const thema = ablage.lies('thema', 'auto');
+  const wurzel = h('div', { class: 'block' });
+
+  wurzel.append(h('h1', { class: 't2', text: 'Profil' }));
+
+  wurzel.append(
+    h('div', { class: 'block', style: 'gap:8px' },
+      h('h2', { class: 't3', text: 'Standort' }),
+      h('div', { class: 'feldkarte' },
+        reihe({
+          titel: ort ? ort.name || 'Mein Standort' : 'Nicht gesetzt',
+          text: ort ? 'Liste und Karte richten sich danach' : 'Für Distanzen und die Reihenfolge',
+          pfeil: true,
+          aufKlick: () => standortFenster(ctx)
+        })
+      )
+    )
+  );
+
+  const themaKarte = h('div', { class: 'feldkarte' });
+  for (const [wert, titel, text] of [
+    ['auto', 'Wie das Gerät', 'Folgt der Einstellung des Systems'],
+    ['hell', 'Hell', null],
+    ['dunkel', 'Dunkel', null]
+  ]) {
+    themaKarte.append(reihe({
+      titel, text,
+      rechts: thema === wert ? h('span', { style: 'color:var(--blau)' }, zeichen('haken')) : null,
+      aufKlick: () => { ctx.themaSetzen(wert); ctx.neuZeichnen(); }
+    }));
+  }
+  wurzel.append(h('div', { class: 'block', style: 'gap:8px' }, h('h2', { class: 't3', text: 'Darstellung' }), themaKarte));
+
+  const rolle = daten.rolle();
+  const portalKarte = h('div', { class: 'feldkarte' });
+  portalKarte.append(reihe({
+    titel: 'Truck-Portal',
+    text: rolle === 'truck' ? 'Angemeldet als Truck' : 'Für Betreiber eines Foodtrucks',
+    pfeil: true,
+    aufKlick: () => ctx.router.geh('portal')
+  }));
+  portalKarte.append(reihe({
+    titel: 'Verwaltung',
+    text: rolle === 'admin' ? 'Angemeldet als Betreiber' : 'Nur für den Betreiber der Plattform',
+    pfeil: true,
+    aufKlick: () => ctx.router.geh('admin')
+  }));
+  if (rolle !== 'kunde') {
+    portalKarte.append(reihe({
+      titel: 'Abmelden',
+      text: `Jetzt angemeldet als ${rolle === 'truck' ? 'Truck' : 'Betreiber'}`,
+      pfeil: true,
+      aufKlick: async () => { await daten.abmelden(); meldung('Abgemeldet'); ctx.neuZeichnen(); }
+    }));
+  }
+  wurzel.append(h('div', { class: 'block', style: 'gap:8px' }, h('h2', { class: 't3', text: 'Für Betreiber' }), portalKarte));
+
+  const rechtKarte = h('div', { class: 'feldkarte' });
+  rechtKarte.append(reihe({ titel: 'Impressum', pfeil: true, aufKlick: () => ctx.router.geh('impressum') }));
+  rechtKarte.append(reihe({ titel: 'Datenschutz', pfeil: true, aufKlick: () => ctx.router.geh('datenschutz') }));
+  wurzel.append(h('div', { class: 'block', style: 'gap:8px' }, h('h2', { class: 't3', text: 'Rechtliches' }), rechtKarte));
+
+  wurzel.append(
+    h('p', { class: 'klein gedimmt-2', style: 'margin-top:8px' },
+      'Truckify V10 · Beispiel-Daten, noch ohne Datenbank. ',
+      h('button', {
+        class: 'knopf-text klein', type: 'button', style: 'min-height:0',
+        onclick: async () => {
+          if (!(await frage({ titel: 'Zurücksetzen?', text: 'Beispiel-Daten und eigene Bestellungen gehen verloren.', jaText: 'Zurücksetzen', gefaehrlich: true }))) return;
+          korb.leeren();
+          await daten.zuruecksetzen();
+          meldung('Zurückgesetzt');
+          ctx.router.geh('');
+        }
+      }, 'Beispiel-Daten zurücksetzen')
+    )
+  );
+
+  return { art: 'entdecken', titel: 'Profil', el: wurzel, kartenPunkte: null };
+}
+
+/* ---------- Rechtliches ---------- */
+
+const PLATZHALTER = 'Noch auszufüllen';
+
+export function ansichtImpressum(ctx) {
+  const wurzel = h('div', { class: 'block' },
+    h('h1', { class: 't2', text: 'Impressum' }),
+    h('div', { class: 'feldkarte' },
+      reihe({ titel: 'Verantwortlich', text: PLATZHALTER }),
+      reihe({ titel: 'Adresse', text: PLATZHALTER }),
+      reihe({ titel: 'E-Mail', text: PLATZHALTER }),
+      reihe({ titel: 'Handelsregister', text: PLATZHALTER })
+    ),
+    hinweisKasten('Diese Seite ist noch nicht ausgefüllt und vor dem Start rechtlich zu prüfen.')
+  );
+  return { art: 'seite', titel: 'Impressum', zurueck: true, el: wurzel };
+}
+
+export function ansichtDatenschutz(ctx) {
+  const wurzel = h('div', { class: 'block' },
+    h('h1', { class: 't2', text: 'Datenschutz' }),
+    h('p', { class: 'gedimmt', text: 'In dieser Fassung bleiben alle Daten im Browser. Es werden keine Daten an einen Server gesendet.' }),
+    h('div', { class: 'feldkarte' },
+      reihe({ titel: 'Standort', text: 'Nur im Gerät, nur solange die App offen ist. Wird nie gesendet.' }),
+      reihe({ titel: 'Bestellungen', text: 'Im Speicher des Browsers, mit Vorname und Anmerkung.' }),
+      reihe({ titel: 'Kartenkacheln', text: 'Die Karte lädt Kacheln von OpenFreeMap. Dabei wird die IP-Adresse übermittelt.' }),
+      reihe({ titel: 'Auswertung', text: 'Keine Zählpixel, keine Werbung, keine fremden Skripte.' })
+    ),
+    hinweisKasten('Mit der Datenbank in Phase 2 ändert sich dieser Text. Vor dem Start rechtlich prüfen lassen.')
+  );
+  return { art: 'seite', titel: 'Datenschutz', zurueck: true, el: wurzel };
+}
+
+/* ---------- Fehler ---------- */
+
+export function fehlerAnsicht(ctx, titel, text) {
+  return {
+    art: 'seite', titel, zurueck: true,
+    el: leerZustand(titel, text,
+      h('button', { class: 'knopf knopf-haupt', type: 'button', onclick: () => ctx.router.geh('') }, 'Zur Übersicht'))
+  };
+}
