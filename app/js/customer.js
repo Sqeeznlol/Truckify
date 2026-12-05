@@ -7,6 +7,7 @@ import {
 } from './core.js';
 import { daten, mitDatenbank, STATUS_TEXT, OFFENE_STATUS, MAX_OFFEN } from './data.js';
 import { pushSchalter } from './push.js';
+import { schutzPruefen } from './schutz.js';
 import { miniKarte, routeUrl, SCHWEIZ } from './map.js';
 import { konfig, impressumVollstaendig } from './konfig.js';
 
@@ -718,6 +719,7 @@ export async function ansichtWarenkorb(ctx) {
     bestellen.disabled = true;
     bestellen.textContent = 'Wird gesendet ...';
     try {
+      await schutzPruefen();
       const b = await daten.bestellen({
         truckId: k.truckId,
         posten: [...mengen.entries()].map(([menuPostenId, menge]) => ({ menuPostenId, menge })),

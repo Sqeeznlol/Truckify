@@ -570,6 +570,9 @@ class DemoDaten {
   async pushAnmelden() { return null; }
   async pushAbmelden() { return null; }
 
+  // Ohne Datenbank gibt es nichts zu schuetzen.
+  async turnstilePruefen() { return true; }
+
   async truckSpeichern(truckId, teil) {
     this.#meinTruckOderFehler(truckId);
     const t = this.db.trucks.find((x) => x.id === truckId);

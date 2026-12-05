@@ -562,6 +562,20 @@ export class SupabaseDaten {
     return pruefe(await this.sb.rpc('push_abmelden', { p_endpunkt: endpunkt }));
   }
 
+  /* --- Schutz vor Missbrauch --- */
+
+  /**
+   * Schickt den Turnstile-Nachweis an die Edge-Funktion. Nur sie traegt
+   * die Freigabe ein, der Browser kann das nicht.
+   */
+  async turnstilePruefen(token) {
+    const { data, error } = await this.sb.functions.invoke('turnstile-pruefen', {
+      body: { token }
+    });
+    if (error) throw fehler('ungueltig', 'Die Prüfung ist fehlgeschlagen.');
+    return Boolean(data && data.frei);
+  }
+
   /* --- Ortssuche --- */
 
   async orteSuchen(text, grenze = 8) {

@@ -5,6 +5,7 @@
 
 import { h, reihe, meldung, fenster } from './core.js';
 import { daten, mitDatenbank } from './data.js';
+import { schutzPruefen } from './schutz.js';
 
 /**
  * Karte mit E-Mail-Feld. Schickt einen Anmeldelink und sagt danach,
@@ -68,6 +69,7 @@ export function truckAnlegenFenster(ctx, fertig) {
     if (name.value.trim().length < 2) { fehlerEl.textContent = 'Name fehlt'; name.focus(); return; }
     speichern.disabled = true;
     try {
+      await schutzPruefen();
       const truck = await daten.truckAnlegen({
         name: name.value, kueche: kueche.value,
         beschreibung: beschreibung.value, telefon: telefon.value

@@ -11,12 +11,13 @@ Im Supabase-Dashboard unter **SQL Editor** nacheinander ausführen:
 3. `03_funktionen.sql` - Bestellen, Status, Platz buchen, Bewerten
 4. `04_storage.sql` - Eimer `truck-fotos` mit einem Ordner pro Truck
 5. `05_push.sql` - Push-Meldungen (Phase 4, optional)
+6. `06_turnstile.sql` - Schutz vor Missbrauch (Phase 4, optional)
 
 Jede Datei lässt sich mehrfach ausführen, ohne Schaden anzurichten.
 
 Danach `90_regeltests.sql` ausführen. Es legt Testdaten mit Fantasienamen
-an, prüft 24 Regeln und räumt wieder auf. Am Ende steht die Zeile
-`Ergebnis: 24 bestanden, 0 fehlgeschlagen`. Schlägt etwas fehl, bricht
+an, prüft 26 Regeln und räumt wieder auf. Am Ende steht die Zeile
+`Ergebnis: 26 bestanden, 0 fehlgeschlagen`. Schlägt etwas fehl, bricht
 das Skript mit einer Meldung ab.
 
 ## Danach
@@ -82,6 +83,44 @@ bricht still ab. Eine Meldung ist nie wichtiger als die Bestellung.
 Auf dem iPhone kommen Meldungen erst an, wenn die App auf dem
 Startbildschirm liegt. Die App sagt das im Profil.
 
+## Schutz vor Missbrauch einrichten (Phase 4, optional)
+
+Ohne diese Schritte läuft alles wie bisher. Die drei offenen
+Bestellungen pro Person bremsen dann allein.
+
+1. Bei Cloudflare unter **Turnstile** eine Site für `truckify.ch`
+anlegen. Der **Sitekey** ist öffentlich und kommt in
+`app/js/konfig.js` unter `turnstile.sitekey`. Der **Secret Key** bleibt
+geheim.
+
+2. Funktion veröffentlichen und den geheimen Schlüssel setzen:
+
+```bash
+supabase functions deploy turnstile-pruefen
+```
+
+Unter **Edge Functions**, **turnstile-pruefen**, **Secrets**:
+
+| Name | Wert |
+| --- | --- |
+| `TURNSTILE_GEHEIM` | Secret Key aus Schritt 1 |
+
+3. Erst jetzt den Schutz scharf schalten, im **SQL Editor**:
+
+```sql
+select vault.create_secret('ja', 'turnstile_an');
+```
+
+Ab dann braucht jede neue Bestellung und jeder neue Truck eine gültige
+Freigabe. Wieder ausschalten:
+
+```sql
+delete from vault.secrets where name = 'turnstile_an';
+```
+
+Wichtig: Schritt 3 erst machen, wenn Sitekey und Secret stehen. Sonst
+kommt keine Bestellung mehr durch.
+
 ## Grundsatz
 
 Dem Browser wird nie getraut. Preise, Total, Abholnummer, Statuswechsel
@@ -103,3 +142,9 @@ im Dashboard wirklich belegt.
 Die Push-Meldungen sind nirgends echt verschickt worden. Geprüft sind
 nur die Tabelle, die Regeln und dass eine Bestellung auch dann
 durchgeht, wenn die Meldung scheitert.
+
+Beim Schutz vor Missbrauch ist geprüft, dass ein Zugang sich nicht
+selbst freigeben und keine fremde Freigabe lesen kann, und dass der
+Schutz ausgeschaltet nichts behindert. Dass er eingeschaltet wirklich
+sperrt, ist nur gegen einen nachgebauten Vault geprüft, nicht gegen
+Cloudflare.

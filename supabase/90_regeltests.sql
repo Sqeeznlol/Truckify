@@ -415,6 +415,41 @@ begin
     v_ok := v_ok + 1; raise notice 'OK   Meldungen verschickt nur die Datenbank';
   end;
 
+  /* 24. Freigabe fuer Turnstile schreibt nur der Dienstschluessel */
+  if to_regclass('public.turnstile_frei') is null then
+    raise notice 'OHNE 06_turnstile.sql ist nicht eingespielt, zwei Pruefungen entfallen';
+  else
+    perform set_config('request.jwt.claim.sub', v_anna::text, true);
+    begin
+      set local role authenticated;
+      insert into public.turnstile_frei (nutzer_id, bis)
+        values (v_anna, now() + interval '1 hour');
+      reset role;
+      v_fehl := v_fehl + 1; raise warning 'FEHLT Ein Zugang konnte sich selbst freigeben';
+    exception when others then
+      reset role;
+      v_ok := v_ok + 1; raise notice 'OK   Freigabe schreibt nur der Dienstschluessel';
+    end;
+
+    /* 25. Fremde Freigaben sind nicht lesbar */
+    insert into public.turnstile_frei (nutzer_id, bis)
+      values (v_beat, now() + interval '1 hour')
+      on conflict (nutzer_id) do update set bis = excluded.bis;
+    begin
+      set local role authenticated;
+      select count(*) into v_zahl from public.turnstile_frei;
+      reset role;
+      if v_zahl = 0 then
+        v_ok := v_ok + 1; raise notice 'OK   Fremde Freigaben sind nicht lesbar';
+      else
+        v_fehl := v_fehl + 1; raise warning 'FEHLT Fremde Freigaben waren lesbar';
+      end if;
+    exception when others then
+      reset role;
+      v_ok := v_ok + 1; raise notice 'OK   Fremde Freigaben sind nicht lesbar';
+    end;
+  end if;
+
   raise notice '--- Ergebnis: % bestanden, % fehlgeschlagen ---', v_ok, v_fehl;
 
   -- Aufraeumen. auth.users haengt mit on delete cascade an allem.
