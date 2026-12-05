@@ -1180,9 +1180,9 @@ export async function ansichtProfil(ctx) {
   wurzel.append(
     mitDatenbank
       ? h('p', { class: 'klein gedimmt-2', style: 'margin-top:8px',
-                 text: 'Truckify V11 · Daten in Supabase, Region Zürich.' })
+                 text: `Truckify ${konfig.version} · Daten in Supabase, Region Zürich.` })
       : h('p', { class: 'klein gedimmt-2', style: 'margin-top:8px' },
-          'Truckify V10 · Beispiel-Daten, noch ohne Datenbank. ',
+          `Truckify ${konfig.version} · Beispiel-Daten, noch ohne Datenbank. `,
           h('button', {
             class: 'knopf-text klein', type: 'button', style: 'min-height:0',
             onclick: async () => {

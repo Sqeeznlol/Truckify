@@ -86,6 +86,19 @@ async function tabPlaetze(ctx, rumpf) {
     )
   );
 
+  // Die beiden Knoepfe stehen oben. Unten waeren sie bei zwanzig Plaetzen
+  // nur noch mit Scrollen erreichbar.
+  rumpf.append(h('div', { style: 'display:flex;gap:8px' },
+    h('button', {
+      class: 'knopf knopf-rand', type: 'button', style: 'flex:1 1 0',
+      onclick: () => platzFenster(ctx, null)
+    }, zeichen('plus'), 'Platz anlegen'),
+    h('button', {
+      class: 'knopf knopf-rand', type: 'button', style: 'flex:1 1 0',
+      onclick: () => importFenster(ctx)
+    }, 'Liste einlesen')
+  ));
+
   if (!spots.length) {
     rumpf.append(leerZustand('Noch kein Platz', 'Einzeln anlegen, oder eine Liste aus den Baugesuchen einlesen.'));
   } else {
@@ -108,16 +121,6 @@ async function tabPlaetze(ctx, rumpf) {
     }
     rumpf.append(karte);
   }
-
-  rumpf.append(h('button', {
-    class: 'knopf knopf-rand knopf-breit', type: 'button',
-    onclick: () => platzFenster(ctx, null)
-  }, zeichen('plus'), 'Platz anlegen'));
-
-  rumpf.append(h('button', {
-    class: 'knopf knopf-rand knopf-breit', type: 'button',
-    onclick: () => importFenster(ctx)
-  }, 'Liste einlesen'));
 }
 
 /**

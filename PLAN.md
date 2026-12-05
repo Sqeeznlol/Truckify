@@ -66,6 +66,18 @@ Erfolg: Die App läuft unter der eigenen Adresse, ein Fremder kann ohne Konto be
 
 Geprüft am 05.12.2026: 92 Tests laufen durch, die Regeltests der Datenbank bestehen 26 von 26 auf Postgres 16. Screenshots von Meldungen und Liste einlesen auf 1440 px und 390 px, hell und dunkel, angeschaut. Echt verschickt oder echt geprüft wurde nichts: weder eine Push-Meldung noch ein Turnstile-Nachweis.
 
+## Phase 5: Finden und weitersagen (V13)
+
+- [x] Suchfeld und Filter auf Entdecken: Text sucht in Name, Küche und Tagesmenü, dazu «Jetzt offen» und ein Filter pro Küche. Erscheint erst ab sechs Trucks. Die Karte zeigt immer genau das, was in der Liste steht.
+- [x] Merken: Ein Truck lässt sich merken, gemerkte stehen in einem eigenen Abschnitt zuoberst. Liegt im Gerät, nicht in der Datenbank.
+- [x] Teilen: Auf der Truck-Seite «Teilen», im Portal «Dein Link» mit Teilen und Kopieren. Damit kann ein Truck seine Seite selbst verbreiten.
+- [x] Als App installieren: Knopf im Profil, wo der Browser das anbietet, sonst der Hinweis für iPhone.
+- [ ] QR-Code zum Ausdrucken. Nicht gebaut: ohne fremde Bibliothek müsste der Code selbst gerechnet werden, und ohne Lesegerät zum Gegenprüfen wäre nicht sicher, dass er scannt. Bis dahin reicht der Link.
+
+Erfolg: Ein Gast findet in einer langen Liste in wenigen Sekunden das Richtige, und ein Truck kann seinen eigenen Link weitergeben.
+
+Geprüft am 05.12.2026: 98 Tests laufen durch. Suche, Filter, Merken und der Link im Portal haben eigene Tests. Screenshots auf 1440 px und 390 px, hell und dunkel, angeschaut. Nicht geprüft: Teilen über das Gerät und der Installieren-Knopf, beides gibt es im Testbrowser nicht.
+
 ## Was Julian selbst tun muss
 
 - Supabase-Projekt anlegen oder die Anmeldung in der CLI bestätigen (Phase 2).
@@ -96,6 +108,8 @@ Geprüft am 05.12.2026: 92 Tests laufen durch, die Regeltests der Datenbank best
 - 05.12.2026: `data.js` lädt die Datenschicht mit `await` auf oberster Ebene. Dadurch läuft `boot.js` erst nach dem `load`-Ereignis, ein `addEventListener('load', ...)` feuert nie mehr. Der Service Worker meldet sich jetzt sofort an, wenn das Laden schon fertig ist.
 - 05.12.2026: Beide Datenschichten stehen in der Schale des Service Workers, sonst startet die App ohne Netz nicht.
 - 05.12.2026: Netzfehler melden die Browser auf Englisch («Failed to fetch»). Die Datenschicht fängt das ab und zeigt einen deutschen Satz. Startet die Datenbank gar nicht, zeigt die App eine Seite mit «Nochmal versuchen» statt einer weissen Fläche.
+- 05.12.2026: Der Titel stand doppelt, in der Kopfzeile und gleich darunter als Überschrift. Jetzt entscheidet die Breite: Auf dem Handy traegt die Kopfzeile den Titel und ist die Überschrift, auf dem Desktop bleibt die Überschrift im Inhalt und die Kopfzeile zeigt nur den Pfeil.
+- 05.12.2026: Das Blatt auf dem Handy scrollt in der mittleren Stufe nicht. Wer das Suchfeld antippt, schiebt es darum automatisch ganz hoch, sonst bleibt der untere Teil der Liste unerreichbar.
 - 05.12.2026: `main` ist angelegt und zeigt auf denselben Stand wie der Arbeits-Branch. Cloudflare Pages veröffentlicht `main`. Gearbeitet wird weiter auf `claude/fervent-pasteur-tfdoyw`.
 
 ## Entscheide
