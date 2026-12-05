@@ -182,6 +182,27 @@ test.describe('Kundenablauf', () => {
     await expect(page.getByRole('heading', { name: 'Gemerkt' })).toHaveCount(0);
   });
 
+  test('Die Leiste unten steht auf allen drei Reitern', async ({ page }) => {
+    await startseite(page);
+    for (const ziel of ['', 'bestellungen', 'profil']) {
+      await page.goto(`/index.html#/${ziel}`);
+      await expect(page.getByRole('link', { name: 'Entdecken' })
+        .or(page.locator('#leiste a', { hasText: 'Entdecken' })).first())
+        .toBeVisible({ timeout: 15000 });
+      await expect(page.locator('a[href="#/bestellungen"]:visible').first()).toBeVisible();
+      await expect(page.locator('a[href="#/profil"]:visible').first()).toBeVisible();
+    }
+  });
+
+  test('Der Pfeil zurück führt vom Portal wieder ins Profil', async ({ page }) => {
+    await startseite(page);
+    await page.goto('/index.html#/profil');
+    await page.locator('.reihe', { hasText: 'Truck-Portal' }).first().click();
+    await expect(page).toHaveURL(/#\/portal/);
+    await page.locator('button[aria-label="Zurück"]:visible').first().click();
+    await expect(page).toHaveURL(/#\/profil$/);
+  });
+
   test('Rechtliche Seiten sind erreichbar', async ({ page }) => {
     await startseite(page);
     await page.goto('/index.html#/impressum');

@@ -36,8 +36,8 @@ function hinweisWennLeer(halter, karte, sekunden = 7) {
   const zeigen = () => {
     if (hinweis || !karte || (karte.loaded && karte.loaded())) return;
     hinweis = h('div', { class: 'karte-hinweis' },
-      h('p', { text: 'Die Strassenkarte konnte nicht geladen werden.' }),
-      h('p', { class: 'klein', text: 'Sie braucht eine Internet-Verbindung.' })
+      h('p', { text: 'Karte nicht geladen' }),
+      h('p', { text: 'Sie braucht eine Internet-Verbindung.' })
     );
     halter.append(hinweis);
   };
@@ -370,14 +370,18 @@ export function wahlKarte(halter, { lat, lon, thema = 'hell', aufWahl }) {
 
 /** Route in einer fremden Karten-App oeffnen. */
 export function routeUrl({ lat, lon, adresse }) {
-  if (Number.isFinite(lat) && Number.isFinite(lon)) {
-    const ziel = `${lat},${lon}`;
-    const ist_apple = /iPad|iPhone|iPod|Macintosh/.test(navigator.userAgent);
-    return ist_apple
-      ? `https://maps.apple.com/?daddr=${encodeURIComponent(ziel)}&dirflg=w`
-      : `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(ziel)}&travelmode=walking`;
-  }
-  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(adresse || '')}`;
+  // Lieber die Adresse als die Koordinaten: Der Kartendienst zeigt sonst
+  // seine eigene Umschreibung des Punktes, und die kann ganz anders heissen
+  // als das, was in der App steht. Das verunsichert zu Recht.
+  const hatAdresse = typeof adresse === 'string' && /\b\d{4}\b/.test(adresse);
+  const ziel = hatAdresse
+    ? adresse
+    : (Number.isFinite(lat) && Number.isFinite(lon) ? `${lat},${lon}` : '');
+  if (!ziel) return 'https://www.google.com/maps';
+  const ist_apple = /iPad|iPhone|iPod|Macintosh/.test(navigator.userAgent);
+  return ist_apple
+    ? `https://maps.apple.com/?daddr=${encodeURIComponent(ziel)}&dirflg=w`
+    : `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(ziel)}&travelmode=walking`;
 }
 
 export { esc, zeichen };

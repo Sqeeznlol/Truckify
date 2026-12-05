@@ -119,6 +119,21 @@ test.describe('Truck-Portal', () => {
     await expect(page.getByText('Bereit').first()).toBeVisible();
   });
 
+  test('Der Pfeil zurück führt aus dem Portal heraus, auch vom ersten Reiter', async ({ page }) => {
+    await page.goto('/index.html#/profil');
+    await page.locator('.reihe', { hasText: 'Truck-Portal' }).first().click();
+    await page.locator('.feldkarte .reihe:visible').first().click();
+    for (const tab of ['Profil', 'Standort', 'Tagesmenü', 'Bestellungen']) {
+      await page.getByRole('tab', { name: tab }).click();
+    }
+    // Erst zurueck zur Truck-Auswahl, dann ins Profil. Die Reiter selbst
+    // legen keinen Schritt im Verlauf an.
+    await page.locator('button[aria-label="Zurück"]:visible').first().click();
+    await expect(page).toHaveURL(/#\/portal$/);
+    await page.locator('button[aria-label="Zurück"]:visible').first().click();
+    await expect(page).toHaveURL(/#\/profil$/);
+  });
+
   test('Der eigene Link steht im Portal', async ({ page }) => {
     await alsTruck(page);
     await page.getByRole('tab', { name: 'Profil' }).click();

@@ -26,7 +26,7 @@ export async function ansichtAdmin(ctx, tab = 'plaetze') {
   const leiste = h('div', { class: 'tabs', role: 'tablist' },
     ...TABS.map(([k, t]) => h('button', {
       type: 'button', role: 'tab', 'aria-selected': k === aktiv ? 'true' : 'false', text: t,
-      onclick: () => ctx.router.geh(`admin/${k}`)
+      onclick: () => ctx.router.ersetze(`admin/${k}`)
     }))
   );
 

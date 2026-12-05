@@ -300,8 +300,11 @@ async function zeichnen(route) {
       vollseite.querySelector('.seiten-rumpf').scrollTop = 0;
     }
   } else {
+    // Die drei Reiter teilen sich Kopfzeile und Leiste unten. Fehlte die
+    // Leiste auf Bestellungen und Profil, kam man von dort nicht mehr weg.
+    const reiter = ansicht.art === 'entdecken';
     setzeKinder(seiteKarte,
-      ansicht.art === 'entdecken' && route.name === 'start'
+      reiter
         ? h('div', { class: 'marke-zeile' },
             h('div', { class: 'marke-name', text: 'Truckify' }),
             h('button', {
@@ -316,7 +319,7 @@ async function zeichnen(route) {
           )
         : kopf(doppeltWeg(ansicht.el, ansicht.titel, 'handy'), ansicht.zurueck),
       h('div', { class: 'seiten-rumpf' }, ansicht.el),
-      ansicht.art === 'entdecken' && route.name === 'start' ? desktopLeiste() : null
+      reiter ? desktopLeiste() : null
     );
     seiteKarte.querySelector('.seiten-rumpf').scrollTop = 0;
   }

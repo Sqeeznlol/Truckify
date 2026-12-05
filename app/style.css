@@ -151,15 +151,15 @@ img { display: block; max-width: 100%; }
 .karte-hinweis {
   position: absolute; left: 50%; top: 50%;
   transform: translate(-50%, -50%);
-  max-width: 260px; padding: 14px 16px;
+  max-width: 340px; padding: 16px 20px;
   border-radius: var(--r); background: var(--flaeche);
-  box-shadow: var(--schatten-s);
+  box-shadow: inset 0 0 0 1px var(--linie), var(--schatten-s);
   text-align: center; pointer-events: none;
 }
-.karte-hinweis p { margin: 0; color: var(--fg); }
+.karte-hinweis p { margin: 0; color: var(--fg); font-weight: 600; }
 .karte-hinweis p + p {
   margin-top: 4px;
-  font-size: var(--klein); line-height: 1.4; color: var(--fg-3);
+  font-size: var(--klein); line-height: 1.4; font-weight: 400; color: var(--fg-2);
 }
 
 #seite {
@@ -411,14 +411,14 @@ body[data-art='handy'] .chip { min-height: var(--tipp); }
 
 .mengen { display: flex; align-items: center; gap: 2px; flex: 0 0 auto; }
 .mengen button {
-  width: 36px; height: 36px; border: 0; border-radius: var(--r-s);
+  width: var(--tipp); height: var(--tipp); border: 0; border-radius: var(--r-s);
   background: var(--bg-3); color: var(--fg); cursor: pointer;
   display: inline-flex; align-items: center; justify-content: center;
   font-size: var(--t3); font-weight: 500; line-height: 1;
 }
 .mengen button:hover { background: var(--linie-stark); }
 .mengen button[disabled] { opacity: 0.35; pointer-events: none; }
-.mengen .anzahl { min-width: 28px; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; }
+.mengen .anzahl { min-width: 32px; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; }
 
 /* ---------- Warenkorb-Balken ---------- */
 

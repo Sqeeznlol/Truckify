@@ -277,15 +277,29 @@ export function erstelleRouter(aufWechsel) {
   }
   const los = () => aufWechsel(lesen());
   addEventListener('hashchange', los);
+  const adresse = (ziel) => `#/${String(ziel).replace(/^#?\/?/, '')}`;
+  // Wie viele eigene Schritte liegen hinter uns. Daran erkennt die
+  // Zurueck-Taste, ob es ueberhaupt etwas gibt, wohin sie springen kann.
+  const tiefe = () => (history.state && history.state.tiefe) || 0;
   return {
     jetzt: lesen,
     start: los,
+    /** Einen Schritt weiter. Legt einen Eintrag im Verlauf an. */
     geh(ziel) {
-      const neu = `#/${String(ziel).replace(/^#?\/?/, '')}`;
-      if (location.hash === neu) los(); else location.hash = neu;
+      const neu = adresse(ziel);
+      if (location.hash === neu) { los(); return; }
+      history.pushState({ tiefe: tiefe() + 1 }, '', neu);
+      los();
+    },
+    /** Gleicher Schritt, andere Adresse. Fuer Reiter innerhalb einer Ansicht. */
+    ersetze(ziel) {
+      const neu = adresse(ziel);
+      history.replaceState({ tiefe: tiefe() }, '', neu);
+      los();
     },
     zurueck() {
-      if (history.length > 1) history.back(); else location.hash = '#/';
+      if (tiefe() > 0) history.back();
+      else this.geh('');
     }
   };
 }

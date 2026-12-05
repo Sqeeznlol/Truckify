@@ -30,7 +30,7 @@ export async function ansichtPortal(ctx, tab = 'bestellungen') {
   const leiste = h('div', { class: 'tabs', role: 'tablist' },
     ...TABS.map(([k, t]) => h('button', {
       type: 'button', role: 'tab', 'aria-selected': k === aktiv ? 'true' : 'false', text: t,
-      onclick: () => ctx.router.geh(`portal/${k}`)
+      onclick: () => ctx.router.ersetze(`portal/${k}`)
     }))
   );
 

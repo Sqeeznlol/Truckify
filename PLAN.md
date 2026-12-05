@@ -76,7 +76,9 @@ Geprüft am 05.12.2026: 92 Tests laufen durch, die Regeltests der Datenbank best
 
 Erfolg: Ein Gast findet in einer langen Liste in wenigen Sekunden das Richtige, und ein Truck kann seinen eigenen Link weitergeben.
 
-Geprüft am 05.12.2026: 98 Tests laufen durch. Suche, Filter, Merken und der Link im Portal haben eigene Tests. Screenshots auf 1440 px und 390 px, hell und dunkel, angeschaut. Nicht geprüft: Teilen über das Gerät und der Installieren-Knopf, beides gibt es im Testbrowser nicht.
+Aus dem Test mit der Chrome-Erweiterung am 05.12.2026 behoben: Auf dem Desktop fehlte auf «Bestellungen» und «Profil» die Leiste unten, von dort kam man nicht mehr weg. Der Pfeil zurück sprang im Portal und in der Verwaltung nur zwischen den Reitern und blieb dann stehen; Reiter legen jetzt keinen Schritt im Verlauf mehr an. «Route anzeigen» übergab die Koordinaten, der Kartendienst zeigte dann seine eigene Umschreibung des Punktes und damit eine ganz andere Adresse; jetzt geht die Adresse mit. Die Knöpfe für die Menge waren 36 px statt 44 px.
+
+Geprüft am 05.12.2026: 104 Tests laufen durch. Suche, Filter, Merken und der Link im Portal haben eigene Tests. Screenshots auf 1440 px und 390 px, hell und dunkel, angeschaut. Nicht geprüft: Teilen über das Gerät und der Installieren-Knopf, beides gibt es im Testbrowser nicht.
 
 ## Was Julian selbst tun muss
 
