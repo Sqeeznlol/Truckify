@@ -7,6 +7,7 @@ import {
 import { daten, mitDatenbank, STATUS_TEXT, OFFENE_STATUS, SPOT_ARTEN } from './data.js';
 import { emailAnmeldung, truckFehltKarte } from './anmeldung.js';
 import { miniKarte, wahlKarte } from './map.js';
+import { bildAufbereiten, vorschauWeg } from './foto.js';
 
 const TABS = [
   ['bestellungen', 'Bestellungen'],
@@ -491,6 +492,8 @@ async function tabProfil(ctx, truck, rumpf) {
   }
   const fehlerEl = h('p', { class: 'feld-fehler' });
 
+  const fotoBlock = fotoFeld(ctx, truck);
+
   const speichern = h('button', { class: 'knopf knopf-haupt knopf-breit', type: 'button', text: 'Speichern' });
   speichern.addEventListener('click', async () => {
     fehlerEl.textContent = '';
@@ -517,11 +520,85 @@ async function tabProfil(ctx, truck, rumpf) {
       fehlerEl,
       speichern,
       h('div', { class: 'trenner', style: 'margin:8px 0' }),
-      h('p', { class: 'klein gedimmt', text: 'Das Foto lädt der Truck in Phase 2 hoch. Bis dahin steht ein Platzhalter.' }),
+      fotoBlock,
+      h('div', { class: 'trenner', style: 'margin:8px 0' }),
       h('button', {
         class: 'knopf knopf-rand knopf-breit', type: 'button',
         onclick: async () => { await daten.abmelden(); meldung('Abgemeldet'); ctx.router.geh('profil'); }
       }, 'Abmelden')
     )
+  );
+}
+
+/**
+ * Foto des Trucks waehlen, verkleinern und hochladen. Das Bild wird im
+ * Browser neu gerechnet, das entfernt den Aufnahmeort und begrenzt die
+ * Groesse. Erst danach geht es in den Speicher.
+ */
+function fotoFeld(ctx, truck) {
+  const bild = h('img', { alt: '', hidden: !truck.foto });
+  if (truck.foto) bild.src = truck.foto;
+  const leer = h('div', { class: 'truck-foto-leer', hidden: !!truck.foto });
+  const vorschau = h('div', { class: 'foto-vorschau' }, bild, leer);
+
+  const fehlerEl = h('p', { class: 'feld-fehler' });
+  const wahl = h('input', {
+    type: 'file', accept: 'image/jpeg,image/png,image/webp', hidden: true
+  });
+  const waehlen = h('button', { class: 'knopf knopf-rand', type: 'button', text: truck.foto ? 'Foto ersetzen' : 'Foto wählen' });
+  const weg = h('button', { class: 'knopf knopf-rand', type: 'button', text: 'Entfernen', hidden: !truck.foto });
+
+  let letzteVorschau = null;
+  const zeigen = (adresse) => {
+    vorschauWeg(letzteVorschau);
+    letzteVorschau = adresse && adresse.startsWith('blob:') ? adresse : null;
+    bild.src = adresse || '';
+    bild.hidden = !adresse;
+    leer.hidden = !!adresse;
+    weg.hidden = !adresse;
+    waehlen.textContent = adresse ? 'Foto ersetzen' : 'Foto wählen';
+  };
+
+  waehlen.addEventListener('click', () => wahl.click());
+  wahl.addEventListener('change', async () => {
+    const datei = wahl.files && wahl.files[0];
+    wahl.value = '';
+    if (!datei) return;
+    fehlerEl.textContent = '';
+    waehlen.disabled = true;
+    waehlen.textContent = 'Wird geladen…';
+    try {
+      const { blob, adresse } = await bildAufbereiten(datei);
+      zeigen(adresse);
+      const url = await daten.fotoHochladen(truck.id, blob);
+      await daten.truckSpeichern(truck.id, { foto: url });
+      zeigen(url);
+      meldung('Foto gespeichert');
+      ctx.neuZeichnen();
+    } catch (e) {
+      fehlerEl.textContent = e.message;
+      zeigen(truck.foto || null);
+    } finally {
+      waehlen.disabled = false;
+    }
+  });
+
+  weg.addEventListener('click', async () => {
+    fehlerEl.textContent = '';
+    try {
+      await daten.truckSpeichern(truck.id, { foto: null });
+      zeigen(null);
+      meldung('Foto entfernt');
+      ctx.neuZeichnen();
+    } catch (e) { fehlerEl.textContent = e.message; }
+  });
+
+  return h('div', { class: 'block' },
+    h('label', { text: 'Foto' }),
+    vorschau,
+    h('p', { class: 'klein gedimmt', text: 'Ein Bild vom Truck. Es wird vor dem Hochladen verkleinert, der Aufnahmeort fällt dabei weg.' }),
+    fehlerEl,
+    h('div', { style: 'display:flex;gap:10px;flex-wrap:wrap' }, waehlen, weg),
+    wahl
   );
 }

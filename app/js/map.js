@@ -26,6 +26,27 @@ function mlVorhanden() {
 }
 
 /**
+ * Zeigt einen Hinweis ueber der Karte, wenn der Kartenstil nicht kommt.
+ * Das passiert ohne Netz und ueberall dort, wo fremde Adressen gesperrt
+ * sind. Ohne Hinweis bliebe nur eine leere Flaeche stehen.
+ */
+function hinweisWennLeer(halter, karte, sekunden = 7) {
+  let hinweis = null;
+  const weg = () => { if (hinweis) { hinweis.remove(); hinweis = null; } };
+  const zeigen = () => {
+    if (hinweis || !karte || (karte.loaded && karte.loaded())) return;
+    hinweis = h('div', { class: 'karte-hinweis' },
+      h('p', { text: 'Die Strassenkarte konnte nicht geladen werden.' }),
+      h('p', { class: 'klein', text: 'Sie braucht eine Internet-Verbindung.' })
+    );
+    halter.append(hinweis);
+  };
+  const uhr = setTimeout(zeigen, sekunden * 1000);
+  karte.on('load', () => { clearTimeout(uhr); weg(); });
+  karte.on('styledata', () => { clearTimeout(uhr); weg(); });
+}
+
+/**
  * Hauptkarte. Zeigt Trucks als Foto-Marker, fasst sie bei kleinem
  * Massstab zusammen und zeichnet den eigenen Standort.
  */
@@ -89,6 +110,7 @@ export class Hauptkarte {
       }
     });
     fehlerStillLegen(this.karte);
+    hinweisWennLeer(this.halter, this.karte);
     return this.karte;
   }
 

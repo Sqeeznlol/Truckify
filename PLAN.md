@@ -35,8 +35,10 @@ Dafür braucht es ein Supabase-Projekt (Region Zürich). Julian legt es an oder 
 - [x] Zugriffsregeln in `supabase/02_rls.sql` für jede Tabelle. Bestellen, Status, Platz buchen, Bewerten und Melden als Funktionen in `supabase/03_funktionen.sql`. Auf `orders` hat der Client weder `insert` noch `update`.
 - [x] Anmeldung im Client: Kunden melden sich anonym an, Trucks und Admin per E-Mail-Link (`app/js/anmeldung.js`). Einschalten im Dashboard fehlt noch, das macht Julian.
 - [x] Datenmodul umgestellt: `app/js/data.js` ist nur noch eine Fassade und lädt `data-demo.js` oder `data-supabase.js`, je nach `konfig.js`. Live-Updates für Trucks, Standorte und Bestellstatus über den Kanal `truckify`. Gegen das echte Supabase noch nicht geprüft.
-- [x] Fotos: `supabase/04_storage.sql` legt den Eimer `truck-fotos` an, ein Ordner je Truck. Das Hochladen im Browser fehlt noch.
+- [x] Fotos: `supabase/04_storage.sql` legt den Eimer `truck-fotos` an, ein Ordner je Truck. Das Hochladen steht im Profil des Portals. `app/js/foto.js` rechnet das Bild vorher im Browser neu: hoechstens 1200 px lange Kante, JPEG, hoechstens 2 MB, Aufnahmeort faellt weg.
 - [x] Regeltests in `supabase/90_regeltests.sql`: 21 Prüfungen, darunter fremden Truck ändern, fremde Bestellung lesen, Preis fälschen, Platz doppelt buchen, mehr als drei offene Bestellungen. Alle bestanden.
+
+Geprüft am 05.12.2026: Foto wählen, verkleinern, hochladen und entfernen läuft im Portal, geprüft durch `tests/portal.spec.js` und auf Screenshots in 1440 px und 390 px, hell und dunkel.
 
 Geprüft am 05.12.2026: Beide Datenschichten haben dieselben Methoden, und jeder `rpc`-Aufruf, jede Tabelle und jede Spalte im Client trifft das SQL (`tests/schnittstelle.spec.js`, `tests/sql-passt.spec.js`). 86 Tests laufen durch. Screenshots der Anmeldung auf 1440 px und 390 px, hell und dunkel, angeschaut.
 
@@ -79,6 +81,8 @@ Erfolg: Die App läuft unter der eigenen Adresse, ein Fremder kann ohne Konto be
 - 05.12.2026: `reports` hängt bewusst an keinem Fremdschlüssel und trägt den Truck-Namen als Kopie. Eine Meldung ist ein Beleg und soll den gemeldeten Truck überleben. Zwei Fremdschlüssel mit «set null» auf derselben Zeile gerieten sich beim Löschen eines Zugangs ausserdem in die Quere.
 - 05.12.2026: Die Hilfsfunktionen `ist_admin` und `ist_mein_truck` brauchen das Ausführungsrecht auch für `anon`, weil Regeln sie aufrufen, die für Gäste gelten. Ohne das sieht ein Gast keinen einzigen Truck.
 - 05.12.2026: Bestellpositionen stehen als `jsonb` in `orders`, nicht in einer eigenen Tabelle. Sie ändern sich nach dem Anlegen nie und werden ausschliesslich von `public.bestellen()` geschrieben.
+- 05.12.2026: Das Foto wird vor dem Hochladen auf eine Leinwand neu gezeichnet. Das entfernt alle Zusatzangaben der Kamera, auch den Aufnahmeort, ohne eine zusätzliche Bibliothek. Hochgeladen wird nie die Datei des Geräts.
+- 05.12.2026: Eine Karte ohne geladenen Stil blieb eine leere Fläche. Jetzt erscheint nach sieben Sekunden ein Hinweis. Das greift ohne Netz und überall dort, wo fremde Adressen gesperrt sind, etwa in der Artefakt-Vorschau.
 - 05.12.2026: `data.js` lädt die Datenschicht mit `await` auf oberster Ebene. Dadurch läuft `boot.js` erst nach dem `load`-Ereignis, ein `addEventListener('load', ...)` feuert nie mehr. Der Service Worker meldet sich jetzt sofort an, wenn das Laden schon fertig ist.
 - 05.12.2026: Beide Datenschichten stehen in der Schale des Service Workers, sonst startet die App ohne Netz nicht.
 - 05.12.2026: Netzfehler melden die Browser auf Englisch («Failed to fetch»). Die Datenschicht fängt das ab und zeigt einen deutschen Satz. Startet die Datenbank gar nicht, zeigt die App eine Seite mit «Nochmal versuchen» statt einer weissen Fläche.

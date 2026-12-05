@@ -147,6 +147,18 @@ img { display: block; max-width: 100%; }
 }
 #karte { width: 100%; height: 100%; }
 
+/* Hinweis, wenn der Kartenstil nicht geladen werden kann. */
+.karte-hinweis {
+  position: absolute; left: 50%; top: 50%;
+  transform: translate(-50%, -50%);
+  max-width: 280px; padding: 16px 18px;
+  border-radius: var(--rund); border: 1px solid var(--linie);
+  background: var(--bg); color: var(--text-2);
+  text-align: center; pointer-events: none;
+}
+.karte-hinweis p { margin: 0; }
+.karte-hinweis p + p { margin-top: 4px; }
+
 #seite {
   position: relative; z-index: 2;
   display: flex; flex-direction: column;
@@ -288,6 +300,14 @@ select.feld { appearance: none; padding-right: 36px; cursor: pointer; }
   background: var(--bg-3);
   box-shadow: inset 0 0 0 1px var(--linie);
 }
+
+/* Vorschau des Truck-Fotos im Portal. */
+.foto-vorschau {
+  width: 100%; max-width: 320px; aspect-ratio: 3 / 2;
+  border-radius: var(--r-s); overflow: hidden;
+  background: var(--bg-3);
+}
+.foto-vorschau img { width: 100%; height: 100%; object-fit: cover; display: block; }
 
 .truck-text { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
 .truck-kopf { display: flex; align-items: baseline; gap: 8px; }

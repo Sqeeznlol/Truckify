@@ -9,6 +9,12 @@ async function alsTruck(page) {
   return name.trim();
 }
 
+/** Kleines Bild als Fantasiedatei, damit kein echtes Foto noetig ist. */
+const PRUEFBILD = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEUlEQVR4nGM4YSOHFTEMLQkAfuxIgWg0Cn0AAAAASUVORK5CYII=',
+  'base64'
+);
+
 test.describe('Truck-Portal', () => {
   test('Anmelden und Tabs öffnen', async ({ page }) => {
     await alsTruck(page);
@@ -39,6 +45,23 @@ test.describe('Truck-Portal', () => {
     await page.getByRole('dialog').getByRole('button', { name: 'Löschen' }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Löschen' }).click();
     await expect(page.getByText('Prüfgericht')).toHaveCount(0);
+  });
+
+  test('Foto hochladen und wieder entfernen', async ({ page }) => {
+    await alsTruck(page);
+    await page.getByRole('tab', { name: 'Profil' }).click();
+
+    await page.locator('input[type="file"]').setInputFiles({
+      name: 'truck.png', mimeType: 'image/png', buffer: PRUEFBILD
+    });
+
+    const bild = page.locator('.foto-vorschau img');
+    await expect(bild).toBeVisible({ timeout: 15000 });
+    // Das Bild wird im Browser neu gerechnet, darum immer ein JPEG.
+    await expect(bild).toHaveAttribute('src', /^data:image\/jpeg/);
+
+    await page.getByRole('button', { name: 'Entfernen' }).click();
+    await expect(page.locator('.foto-vorschau img')).toBeHidden();
   });
 
   test('Standort auf einen Platz des Betreibers setzen', async ({ page }) => {
