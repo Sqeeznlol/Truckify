@@ -434,7 +434,17 @@ export function gpsHolen() {
       return;
     }
     navigator.geolocation.getCurrentPosition(
-      (p) => loese({ lat: p.coords.latitude, lon: p.coords.longitude }),
+      (p) => {
+        const ort = { lat: p.coords.latitude, lon: p.coords.longitude };
+        // Ohne GPS ortet ein Browser ueber die Internet-Adresse, und die
+        // zeigt oft auf ein Rechenzentrum im Ausland. Einen Punkt dort
+        // stillschweigend zu setzen waere eine Falschauskunft.
+        if (ort.lat < 45.5 || ort.lat > 48 || ort.lon < 5.5 || ort.lon > 11) {
+          brich(new Error('Der gemeldete Standort liegt ausserhalb der Schweiz. Ort von Hand suchen.'));
+          return;
+        }
+        loese(ort);
+      },
       (f) => {
         const texte = {
           1: 'Der Standort ist gesperrt. Ort von Hand suchen oder in den Einstellungen erlauben.',

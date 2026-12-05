@@ -759,26 +759,74 @@ body[data-art='handy'] #breitseite { display: none; }
 
 /* ---------- Ersatzkarte ohne Kacheln ---------- */
 
-/* Kommen die Kacheln nicht, zeigt die App den Umriss der Schweiz mit den
-   Trucks darauf. Sie steckt ganz in der App und geht darum immer. */
-.ersatz-karte { position: absolute; inset: 0; background: var(--bg-2); }
+/* Eine Landkarte, keine Zeichnung: Flaeche, Kantone, Seen, Fluesse,
+   Ortsnamen. Die Farben sind gedaempft, damit die Trucks vorne stehen. */
+.ersatz-karte {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  touch-action: none;
+  /* Beim Schieben darf die Karte keine Beschriftung markieren. */
+  user-select: none;
+  -webkit-user-select: none;
+  background: var(--k-aussen);
+
+  --k-aussen: #e7e7e3;
+  --k-land: #fafaf8;
+  --k-kanton: #cdcdc5;
+  --k-grenze: #9a9a92;
+  --k-wasser: #bfd8ea;
+  --k-fluss: #abc9de;
+  --k-ort: #1d1d1f;
+  --k-ort-punkt: #44444a;
+  --k-wasser-text: #46789c;
+}
+html[data-thema='dunkel'] .ersatz-karte {
+  --k-aussen: #0a0a0b;
+  --k-land: #232326;
+  --k-kanton: #40404a;
+  --k-grenze: #5a5a61;
+  --k-wasser: #1c3645;
+  --k-fluss: #274457;
+  --k-ort: #eaeaec;
+  --k-ort-punkt: #9a9aa2;
+  --k-wasser-text: #6fa3c5;
+}
 .ersatz-karte.waehlt { cursor: crosshair; }
-/* Panel und Blatt liegen ueber der Karte, darum bleibt dort Platz frei. */
-.ersatz-innen { position: absolute; inset: 24px; }
-body[data-art='desktop'] .ersatz-innen { left: 560px; }
-body[data-art='handy'] .ersatz-innen { inset: 16px 16px 54% 16px; }
-.ersatz-karte svg { width: 100%; height: 100%; display: block; }
-.ersatz-land {
-  fill: var(--bg-3); stroke: var(--linie-stark); stroke-width: 1.5;
+
+.ersatz-grund, .ersatz-schrift {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.ersatz-schrift { pointer-events: none; }
+
+.ersatz-welt { fill: var(--k-aussen); }
+.ersatz-ausland { fill: none; stroke: var(--k-grenze); stroke-width: 0.6; stroke-opacity: 0.5; vector-effect: non-scaling-stroke; }
+.ersatz-land { fill: var(--k-land); }
+.ersatz-kanton { fill: none; stroke: var(--k-kanton); stroke-width: 1; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.ersatz-fluss { fill: none; stroke: var(--k-fluss); stroke-width: 1.1; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+.ersatz-see { fill: var(--k-wasser); }
+.ersatz-grenze { fill: none; stroke: var(--k-grenze); stroke-width: 1.4; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+
+/* Schmaler Rand in der Flaechenfarbe, damit Namen ueber Seen und Grenzen
+   lesbar bleiben. Kein Weichzeichner, der Text bleibt scharf. */
+.ersatz-schrift text {
+  font-family: inherit;
+  paint-order: stroke fill;
+  stroke: var(--k-land);
+  stroke-width: 2.6;
   stroke-linejoin: round;
+  dominant-baseline: alphabetic;
 }
-.ersatz-staedte circle { fill: var(--fg-3); }
-.ersatz-staedte text { fill: var(--fg-3); font-family: inherit; font-weight: 560; }
+.ersatz-ort text { fill: var(--k-ort); }
+.ersatz-ort circle { fill: var(--k-ort-punkt); }
+.ersatz-wasser text { fill: var(--k-wasser-text); stroke: var(--k-wasser); font-style: italic; }
+
 .ersatz-marker { position: absolute; inset: 0; pointer-events: none; }
-.ersatz-punkt, .ersatz-ich {
-  position: absolute; transform: translate(-50%, -50%);
-  border-radius: 999px; pointer-events: auto;
-}
+.ersatz-punkt, .ersatz-ich { position: absolute; transform: translate(-50%, -50%); border-radius: 999px; pointer-events: auto; }
 .ersatz-punkt {
   width: 34px; height: 34px; padding: 0; cursor: pointer;
   border: 2px solid var(--flaeche); background: var(--blau);
@@ -787,10 +835,7 @@ body[data-art='handy'] .ersatz-innen { inset: 16px 16px 54% 16px; }
 .ersatz-punkt img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .ersatz-punkt.ist-gewaehlt { border-color: var(--blau); transform: translate(-50%, -50%) scale(1.18); }
 .ersatz-punkt:focus-visible { outline: 2px solid var(--blau); outline-offset: 2px; }
-.ersatz-ich {
-  width: 16px; height: 16px; background: var(--blau);
-  border: 3px solid var(--flaeche); box-shadow: var(--schatten-s);
-}
+.ersatz-ich { width: 16px; height: 16px; background: var(--blau); border: 3px solid var(--flaeche); box-shadow: var(--schatten-s); }
 .ersatz-haufen {
   position: absolute; transform: translate(-50%, -50%);
   width: 38px; height: 38px; padding: 0; cursor: pointer; pointer-events: auto;
@@ -800,9 +845,33 @@ body[data-art='handy'] .ersatz-innen { inset: 16px 16px 54% 16px; }
   font: inherit; font-size: var(--klein); font-weight: 620;
 }
 .ersatz-haufen:focus-visible { outline: 2px solid var(--blau); outline-offset: 2px; }
+
+.ersatz-quelle {
+  position: absolute; right: 16px; bottom: 14px;
+  font-size: var(--mini); color: var(--fg-3);
+  pointer-events: none;
+}
+.ersatz-zoomleiste {
+  position: absolute; right: 16px; bottom: 42px;
+  display: flex; flex-direction: column;
+  border-radius: var(--r-s); overflow: hidden;
+  background: var(--flaeche); box-shadow: var(--schatten);
+}
+.ersatz-zoom {
+  width: var(--tipp); height: var(--tipp); padding: 0;
+  border: 0; background: none; color: var(--fg);
+  font: inherit; font-size: 20px; font-weight: 400; line-height: 1;
+  cursor: pointer;
+}
+.ersatz-zoom + .ersatz-zoom { border-top: 1px solid var(--linie); }
+.ersatz-zoom:hover { background: var(--bg-2); }
+.ersatz-zoom:focus-visible { outline: 2px solid var(--blau); outline-offset: -2px; }
+
 .ersatz-nochmals {
   position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%);
   z-index: 2; min-height: 38px; padding: 0 16px; background: var(--flaeche);
 }
-/* Auf dem Handy liegt unten das Blatt, darum steht der Knopf oben. */
-body[data-art='handy'] .ersatz-nochmals { bottom: auto; top: 16px; }
+/* Auf dem Handy liegt unten das Blatt, darum stehen Knoepfe oben. */
+body[data-art='handy'] .ersatz-nochmals { bottom: auto; top: 16px; left: 16px; transform: none; }
+body[data-art='handy'] .ersatz-zoomleiste { bottom: auto; top: 16px; }
+body[data-art='handy'] .ersatz-quelle { bottom: auto; top: 112px; }

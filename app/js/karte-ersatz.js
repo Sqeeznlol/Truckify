@@ -1,19 +1,17 @@
-// Ersatzkarte ohne Kacheln.
+// Ersatzkarte: eine echte Landkarte der Schweiz, ganz in der App.
 //
 // Die Strassenkarte braucht Kacheln von einer fremden Adresse. Ohne Netz,
 // und ueberall dort, wo fremde Adressen gesperrt sind, kommt sie nicht.
-// Dann bleibt diese Karte: der Umriss der Schweiz, ein paar Staedte zur
-// Orientierung und die Trucks darauf. Sie steckt ganz in der App, laedt
-// nichts nach und kennt keinen Zoom.
+// Dann uebernimmt diese hier: Landesflaeche, Kantone, Seen, Fluesse und so
+// viele Ortsnamen, wie der Ausschnitt vertraegt. Sie laedt eine einzige
+// eigene Datei, und sie kann zoomen und schieben.
 
 import { h } from './core.js';
 
-// Umriss der Schweiz, auf 190 Punkte vereinfacht, in Mercator gerechnet
-// und auf 1000 Einheiten Breite gelegt.
-const UMRISS = 'M382.5 86.6L398.5 83.3L468.6 81.0L474.0 74.2L493.5 60.9L512.1 63.7L545.9 76.7L555.1 64.0L564.5 56.8L573.8 61.0L577.0 70.8L588.6 52.9L586.8 48.0L584.4 45.8L571.4 45.6L564.1 51.7L554.7 52.6L540.9 42.3L539.4 33.9L555.5 11.3L574.7 0.0L595.8 2.9L612.0 15.0L611.9 32.0L608.8 36.3L626.4 41.2L620.3 29.4L628.4 23.4L638.8 35.6L646.9 51.2L656.1 50.6L671.8 40.9L680.1 38.8L728.4 47.4L796.0 87.5L794.0 98.9L796.2 103.7L802.1 111.2L815.2 115.3L818.9 137.5L804.5 146.6L779.4 193.8L777.8 205.3L784.0 231.2L775.6 245.1L791.1 241.0L864.3 256.4L868.2 263.6L863.8 275.8L865.2 283.4L916.1 312.2L929.6 310.0L943.0 303.0L961.2 285.2L970.1 265.3L980.5 263.4L1000.0 285.0L990.8 340.4L996.0 381.4L999.4 386.7L996.1 408.5L991.3 412.6L959.4 407.8L946.6 398.2L948.0 385.8L943.5 380.1L918.2 389.3L903.0 412.3L901.8 441.5L925.9 460.4L931.1 498.1L930.0 503.0L921.5 512.0L908.0 514.8L890.7 492.0L887.9 478.2L890.1 470.8L880.8 463.9L870.8 462.7L850.5 470.6L841.1 475.8L827.3 489.8L799.4 490.3L786.0 483.0L772.1 462.1L771.3 434.0L753.1 422.7L734.6 425.1L725.9 441.8L726.6 446.6L733.1 450.8L736.5 473.6L735.2 481.9L723.4 511.5L710.6 527.9L702.6 531.5L689.1 546.5L678.6 566.8L669.9 593.6L676.2 605.5L685.4 609.2L689.6 617.2L678.8 636.7L670.3 639.3L659.8 634.3L647.6 599.1L629.3 588.7L630.2 575.0L638.2 565.6L632.2 554.3L614.7 546.5L604.5 552.9L586.1 546.7L548.0 506.6L545.5 492.1L552.6 464.6L551.2 440.5L546.0 436.9L530.3 440.0L516.4 450.0L480.4 512.9L484.7 527.4L482.4 537.4L451.4 582.4L443.5 586.1L429.8 586.9L423.3 592.2L417.6 610.8L392.7 606.6L371.5 591.1L347.0 590.9L315.3 611.8L294.7 609.3L270.0 623.5L250.3 622.1L236.7 606.7L229.6 585.3L180.5 537.9L184.7 448.3L147.2 436.7L119.9 438.7L72.4 459.1L60.9 471.7L57.0 482.1L61.0 484.3L67.2 501.5L61.4 515.4L40.7 536.1L6.3 538.2L0.0 517.3L13.7 508.0L20.5 505.1L25.3 506.4L33.0 501.9L30.5 490.1L42.2 466.9L39.9 460.9L22.8 448.8L37.0 412.4L35.8 395.1L66.6 366.3L85.6 356.1L103.3 342.0L108.5 333.2L105.9 315.7L108.9 297.5L123.9 272.9L148.6 262.4L161.8 243.0L195.0 210.1L192.8 207.3L222.0 168.8L228.4 144.9L201.7 146.5L226.2 101.7L233.8 98.2L260.7 101.1L267.7 118.5L282.9 126.7L296.5 120.3L312.9 122.9L320.2 118.7L338.2 102.4L338.6 85.1L349.2 79.3L351.5 74.1L377.4 65.9L376.5 75.8L365.7 80.8L382.5 86.6Z';
+// Der Ausschnitt der Kartendatei: 1000 Einheiten breit, eine Einheit
+// entspricht ungefaehr 470 Metern.
 const BREIT = 1000;
 const HOCH = 639.31;
-// Die Ecken desselben Ausschnitts, in Grad und in Mercator-Hoehe.
 const LON0 = 5.968055;
 const LON1 = 10.488913;
 const MY0 = 51.68060275181117;
@@ -21,7 +19,7 @@ const MY1 = 54.570821716793674;
 
 const mercY = (lat) => (180 / Math.PI) * Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI / 180) / 2));
 
-/** Grad zu Bildkoordinaten im Massstab des Umrisses. */
+/** Grad zu Bildkoordinaten der Karte. */
 export function nachBild(lat, lon) {
   return {
     x: ((lon - LON0) / (LON1 - LON0)) * BREIT,
@@ -37,14 +35,30 @@ export function ausBild(x, y) {
   return { lat, lon };
 }
 
-// Nur so viele Staedte, dass man sich zurechtfindet.
-const STAEDTE = [
-  ['Basel', 47.5596, 7.5886], ['Zürich', 47.3769, 8.5417], ['St. Gallen', 47.4245, 9.3767],
-  ['Bern', 46.9480, 7.4474], ['Luzern', 47.0502, 8.3093], ['Chur', 46.8508, 9.5320],
-  ['Lausanne', 46.5197, 6.6323], ['Genf', 46.2044, 6.1432], ['Sion', 46.2331, 7.3606],
-  ['Lugano', 46.0037, 8.9511]
-];
+// Die Kartendatei wird einmal geladen und von allen Karten geteilt.
+let geladen = null;
+function kartenDaten() {
+  if (!geladen) {
+    geladen = fetch('data/karte-ch.json')
+      .then((a) => (a.ok ? a.json() : null))
+      .catch(() => null);
+  }
+  return geladen;
+}
 
+// Ab welcher Einwohnerzahl ein Ort ueberhaupt in Frage kommt. Weiter
+// draussen nur die grossen, sonst wird die Karte zum Buchstabenteppich.
+const SCHWELLE = [[1.0, 25000], [1.8, 12000], [3, 5000], [6, 1500], [Infinity, 0]];
+const schwelle = (sk) => SCHWELLE.find(([bis]) => sk <= bis)[1];
+
+// Je groesser der Ort, desto groesser Punkt und Schrift.
+const STUFE = (pop) =>
+  pop >= 60000 ? { gr: 14, gew: 650, r: 3.4 }
+    : pop >= 15000 ? { gr: 12.5, gew: 600, r: 2.8 }
+      : pop >= 4000 ? { gr: 11.5, gew: 560, r: 2.2 }
+        : { gr: 10.5, gew: 500, r: 1.8 };
+
+const SK_MAX = 16;
 const NS = 'http://www.w3.org/2000/svg';
 const s = (name, attr = {}) => {
   const el = document.createElementNS(NS, name);
@@ -54,48 +68,88 @@ const s = (name, attr = {}) => {
 
 export function ersatzKarte(halter, { aufTruck, aufOrt, aufLeer } = {}) {
   const aussen = h('div', { class: 'ersatz-karte' });
-  // Das Panel auf dem Desktop und das Blatt auf dem Handy liegen ueber der
-  // Karte. Die innere Flaeche laesst ihnen Platz, damit nichts Wichtiges
-  // darunter verschwindet.
-  const flaeche = h('div', { class: 'ersatz-innen' });
-  const svg = s('svg', { viewBox: `0 0 ${BREIT} ${HOCH}`, preserveAspectRatio: 'xMidYMid meet' });
-  svg.append(s('path', { class: 'ersatz-land', d: UMRISS }));
-  const stadtGruppe = s('g', { class: 'ersatz-staedte' });
-  svg.append(stadtGruppe);
-  flaeche.append(svg);
+
+  const grund = s('svg', { class: 'ersatz-grund', 'aria-hidden': 'true' });
+  const welt = s('rect', { class: 'ersatz-welt', x: -9000, y: -9000, width: 18000, height: 18000 });
+  const pAusland = s('path', { class: 'ersatz-ausland' });
+  const pLand = s('path', { class: 'ersatz-land' });
+  const pKanton = s('path', { class: 'ersatz-kanton' });
+  const pFluss = s('path', { class: 'ersatz-fluss' });
+  const pSee = s('path', { class: 'ersatz-see' });
+  const pGrenze = s('path', { class: 'ersatz-grenze' });
+  grund.append(welt, pAusland, pLand, pKanton, pFluss, pSee, pGrenze);
+
+  // Zweite Ebene fuer die Beschriftung: ohne viewBox rechnet sie in
+  // Bildschirmpunkten, darum bleibt die Schrift beim Zoomen gleich gross.
+  const schrift = s('svg', { class: 'ersatz-schrift', 'aria-hidden': 'true' });
   const marker = h('div', { class: 'ersatz-marker' });
-  flaeche.append(marker);
-  aussen.append(flaeche);
+  aussen.append(grund, schrift, marker);
   halter.append(aussen);
 
+  let d = null;
   let punkte = [];
   let gewaehlt = null;
   let ich = null;
   let ortWaehlen = false;
   let offenerHaufen = null;
+  // cx, cy: Bildpunkt in der Mitte. sk: Bildschirmpunkte je Einheit.
+  const an = { cx: BREIT / 2, cy: HOCH / 2, sk: 0 };
+  // Solange niemand geschoben oder gezoomt hat, wird der Ausschnitt bei
+  // jeder Groessenaenderung neu eingepasst.
+  let beruehrt = false;
 
-  // Wo das SVG wirklich liegt: es wird eingepasst, also bleibt links und
-  // rechts oder oben und unten Platz. Die Marker brauchen diese Zahlen.
-  const lage = () => {
-    const b = flaeche.getBoundingClientRect();
-    const skala = Math.min(b.width / BREIT, b.height / HOCH) || 1;
-    return { skala, links: (b.width - BREIT * skala) / 2, oben: (b.height - HOCH * skala) / 2 };
+  const masse = () => {
+    const b = aussen.getBoundingClientRect();
+    return { w: b.width || 1, hh: b.height || 1, links: b.left, oben: b.top };
   };
 
-  const staedteZeichnen = (skala) => {
-    stadtGruppe.replaceChildren();
-    // Schrift und Punkte sollen auf dem Schirm immer gleich gross sein,
-    // egal wie stark das Bild eingepasst wurde.
-    const k = skala || 1;
-    const gr = Math.max(10, Math.min(44, 11 / k));
-    for (const [name, lat, lon] of STAEDTE) {
-      const { x, y } = nachBild(lat, lon);
-      stadtGruppe.append(s('circle', { cx: x, cy: y, r: 2.5 / k }));
-      const t = s('text', { x: x + 5 / k, y: y + gr * 0.35, 'font-size': gr });
-      t.textContent = name;
-      stadtGruppe.append(t);
-    }
+  // Panel und Blatt der App liegen ueber der Karte. Was wichtig ist, gehoert
+  // in den Teil, der frei bleibt.
+  const polster = ({ w, hh }) => (document.body.dataset.art === 'handy'
+    ? { l: 16, r: 16, o: 16, u: Math.round(hh * 0.54) }
+    : { l: Math.min(584, w * 0.55), r: 24, o: 24, u: 24 });
+
+  const skMin = () => {
+    const m = masse();
+    const p = polster(m);
+    return Math.min(Math.max(80, m.w - p.l - p.r) / BREIT, Math.max(80, m.hh - p.o - p.u) / HOCH);
   };
+
+  /** Mittelpunkt so setzen, dass ein Bildpunkt im freien Teil mittig liegt. */
+  const mitteAuf = (x, y) => {
+    const m = masse();
+    const p = polster(m);
+    an.cx = x - (p.l + (m.w - p.l - p.r) / 2 - m.w / 2) / an.sk;
+    an.cy = y - (p.o + (m.hh - p.o - p.u) / 2 - m.hh / 2) / an.sk;
+    grenzen();
+  };
+
+  const grenzen = () => {
+    an.cx = Math.min(BREIT + 120, Math.max(-120, an.cx));
+    an.cy = Math.min(HOCH + 120, Math.max(-120, an.cy));
+  };
+
+  const einpassen = () => {
+    an.sk = skMin();
+    mitteAuf(BREIT / 2, HOCH / 2);
+  };
+
+  const zuPx = (x, y, m) => ({ px: (x - an.cx) * an.sk + m.w / 2, py: (y - an.cy) * an.sk + m.hh / 2 });
+  const zuBild = (px, py, m) => ({ x: an.cx + (px - m.w / 2) / an.sk, y: an.cy + (py - m.hh / 2) / an.sk });
+
+  const zoomUm = (faktor, px, py) => {
+    beruehrt = true;
+    const m = masse();
+    const vor = zuBild(px, py, m);
+    an.sk = Math.min(SK_MAX, Math.max(skMin(), an.sk * faktor));
+    const nach = zuBild(px, py, m);
+    an.cx += vor.x - nach.x;
+    an.cy += vor.y - nach.y;
+    grenzen();
+    plane();
+  };
+
+  /* ---------- Zeichnen ---------- */
 
   const truckKnopf = (p, px, py) => {
     const knopf = h('button', {
@@ -109,41 +163,51 @@ export function ersatzKarte(halter, { aufTruck, aufOrt, aufLeer } = {}) {
   };
 
   const zeichnen = () => {
-    const { skala, links, oben } = lage();
-    staedteZeichnen(skala);
-    marker.replaceChildren();
+    if (!an.sk || !beruehrt) einpassen();
+    const m = masse();
+    const p = polster(m);
+    const bw = m.w / an.sk;
+    const bh = m.hh / an.sk;
+    grund.setAttribute('viewBox', `${an.cx - bw / 2} ${an.cy - bh / 2} ${bw} ${bh}`);
 
-    // Ohne Zoom liegen nahe Trucks uebereinander. Sie bekommen darum eine
-    // Zahl, und ein Tipp darauf legt sie in einen Ring auseinander.
-    // Nach Abstand gruppieren, nicht nach einem Raster: zwei Zellen
-    // nebeneinander ergaeben sonst zwei Haufen, die sich ueberlappen.
+    // Belegte Flaechen: dort kommt keine Beschriftung hin.
+    const belegt = [];
+    const frei = (a, b, c, e) => !belegt.some((r) => a < r[2] && c > r[0] && b < r[3] && e > r[1]);
+    const nimm = (a, b, c, e) => belegt.push([a, b, c, e]);
+    if (p.l > 24) nimm(-9e3, -9e3, p.l, 9e3);
+    if (p.u > 24) nimm(-9e3, m.hh - p.u, 9e3, 9e3);
+
+    // Trucks zuerst: sie sind der Grund, warum jemand hinschaut.
+    marker.replaceChildren();
     const NAH = 46;
     const gruppen = [];
-    for (const p of punkte) {
-      if (!Number.isFinite(p.lat) || !Number.isFinite(p.lon)) continue;
-      const { x, y } = nachBild(p.lat, p.lon);
-      const px = links + x * skala;
-      const py = oben + y * skala;
+    for (const t of punkte) {
+      if (!Number.isFinite(t.lat) || !Number.isFinite(t.lon)) continue;
+      const b = nachBild(t.lat, t.lon);
+      const { px, py } = zuPx(b.x, b.y, m);
       const g = gruppen.find((gr) => Math.hypot(gr.x - px, gr.y - py) < NAH);
       if (g) {
-        g.liste.push({ p, px, py });
+        g.liste.push({ p: t, px, py });
         g.x = g.liste.reduce((su, e) => su + e.px, 0) / g.liste.length;
         g.y = g.liste.reduce((su, e) => su + e.py, 0) / g.liste.length;
       } else {
-        gruppen.push({ x: px, y: py, schluessel: p.id, liste: [{ p, px, py }] });
+        gruppen.push({ x: px, y: py, schluessel: t.id, liste: [{ p: t, px, py }] });
       }
     }
-
-    for (const { schluessel, liste } of gruppen) {
-      if (liste.length === 1) { marker.append(truckKnopf(liste[0].p, liste[0].px, liste[0].py)); continue; }
-      const mx = liste.reduce((su, e) => su + e.px, 0) / liste.length;
-      const my = liste.reduce((su, e) => su + e.py, 0) / liste.length;
-      /* eslint-disable-next-line no-loop-func */
+    for (const { schluessel, x: mx, y: my, liste } of gruppen) {
+      if (liste.length === 1) {
+        marker.append(truckKnopf(liste[0].p, liste[0].px, liste[0].py));
+        nimm(liste[0].px - 20, liste[0].py - 20, liste[0].px + 20, liste[0].py + 20);
+        continue;
+      }
       if (offenerHaufen === schluessel) {
         const r = Math.max(32, liste.length * 7);
         liste.forEach((e, i) => {
           const w = (i / liste.length) * 2 * Math.PI - Math.PI / 2;
-          marker.append(truckKnopf(e.p, mx + Math.cos(w) * r, my + Math.sin(w) * r));
+          const ax = mx + Math.cos(w) * r;
+          const ay = my + Math.sin(w) * r;
+          marker.append(truckKnopf(e.p, ax, ay));
+          nimm(ax - 20, ay - 20, ax + 20, ay + 20);
         });
         continue;
       }
@@ -154,42 +218,227 @@ export function ersatzKarte(halter, { aufTruck, aufOrt, aufLeer } = {}) {
       }, String(liste.length));
       haufen.addEventListener('click', (e) => { e.stopPropagation(); offenerHaufen = schluessel; zeichnen(); });
       marker.append(haufen);
+      nimm(mx - 22, my - 22, mx + 22, my + 22);
     }
 
     if (ich) {
-      const { x, y } = nachBild(ich.lat, ich.lon);
-      marker.append(h('div', {
-        class: 'ersatz-ich', style: `left:${links + x * skala}px;top:${oben + y * skala}px`
-      }));
+      const b = nachBild(ich.lat, ich.lon);
+      const { px, py } = zuPx(b.x, b.y, m);
+      marker.append(h('div', { class: 'ersatz-ich', style: `left:${px}px;top:${py}px` }));
+      nimm(px - 14, py - 14, px + 14, py + 14);
+    }
+
+    /* ----- Beschriftung ----- */
+    schrift.replaceChildren();
+    if (!d) return;
+
+    const setzen = (text, bx, by, { gr, gew, r }, klasse) => {
+      const { px, py } = zuPx(bx, by, m);
+      const breite = text.length * gr * 0.56;
+      const hoehe = gr * 1.25;
+      // Acht Lagen der Reihe nach, zuerst dicht am Punkt, dann weiter weg.
+      // So bleibt auch eine Stadt beschriftet, auf der ein Truck steht.
+      const ab = r + 4;
+      const weit = r + 22;
+      const lagen = [
+        { x: px + ab, anker: 'start', y: py },
+        { x: px - ab, anker: 'end', y: py },
+        { x: px, anker: 'middle', y: py - r - hoehe * 0.55 },
+        { x: px, anker: 'middle', y: py + r + hoehe * 0.55 },
+        { x: px + weit, anker: 'start', y: py - weit },
+        { x: px + weit, anker: 'start', y: py + weit },
+        { x: px - weit, anker: 'end', y: py - weit },
+        { x: px - weit, anker: 'end', y: py + weit }
+      ];
+      for (const lage of lagen) {
+        const x0 = lage.anker === 'start' ? lage.x : lage.anker === 'end' ? lage.x - breite : lage.x - breite / 2;
+        const x1 = x0 + breite;
+        const y0 = lage.y - hoehe / 2;
+        const y1 = lage.y + hoehe / 2;
+        // Angeschnittene Namen sehen nach Fehler aus, darum ganz oder gar nicht.
+        if (x0 < 2 || y0 < 2 || x1 > m.w - 2 || y1 > m.hh - 2) continue;
+        if (!frei(x0 - 2, y0 - 1, x1 + 2, y1 + 1)) continue;
+        nimm(x0 - 2, y0 - 1, x1 + 2, y1 + 1);
+        if (r) nimm(px - r - 1, py - r - 1, px + r + 1, py + r + 1);
+        const g = s('g', { class: klasse });
+        if (r) g.append(s('circle', { cx: px, cy: py, r }));
+        const t = s('text', {
+          x: lage.x, y: lage.y + gr * 0.35, 'font-size': gr, 'font-weight': gew, 'text-anchor': lage.anker
+        });
+        t.textContent = text;
+        g.append(t);
+        schrift.append(g);
+        return true;
+      }
+      return false;
+    };
+
+    const grenze = schwelle(an.sk);
+    let gesetzt = 0;
+    // Erst die grossen Staedte, dann die Seen, dann der Rest: so bekommt
+    // immer das Wichtigere den Platz.
+    for (const [name, x, y, pop] of d.orte) {
+      if (pop < 20000) break;
+      if (setzen(name, x, y, STUFE(pop), 'ersatz-ort')) gesetzt++;
+    }
+    if (an.sk > skMin() * 0.95) {
+      for (const [name, x, y] of d.seenamen) {
+        setzen(name, x, y, { gr: an.sk > 2.5 ? 12 : 11, gew: 500, r: 0 }, 'ersatz-wasser');
+      }
+    }
+    for (const [name, x, y, pop] of d.orte) {
+      if (pop >= 20000) continue;
+      if (pop < grenze || gesetzt > 140) break;
+      if (setzen(name, x, y, STUFE(pop), 'ersatz-ort')) gesetzt++;
     }
   };
 
-  flaeche.addEventListener('click', (e) => {
+  // Beim Schieben und Zoomen nur einmal je Bild zeichnen.
+  let geplant = false;
+  const plane = () => {
+    if (geplant) return;
+    geplant = true;
+    requestAnimationFrame(() => { geplant = false; zeichnen(); });
+  };
+
+  kartenDaten().then((neu) => {
+    if (!neu) return;
+    d = neu;
+    pAusland.setAttribute('d', d.ausland);
+    pLand.setAttribute('d', d.land);
+    pGrenze.setAttribute('d', d.land);
+    pKanton.setAttribute('d', d.kantone);
+    pFluss.setAttribute('d', d.fluesse);
+    pSee.setAttribute('d', d.seen);
+    zeichnen();
+  });
+
+  /* ---------- Bedienung ---------- */
+
+  const zeiger = new Map();
+  let weg = 0;
+  let pinch = 0;
+
+  aussen.addEventListener('pointerdown', (e) => {
+    if (e.button !== undefined && e.button !== 0) return;
+    zeiger.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (zeiger.size === 1) weg = 0;
+    if (zeiger.size === 2) {
+      const [a, b] = [...zeiger.values()];
+      pinch = Math.hypot(a.x - b.x, a.y - b.y);
+    }
+  });
+
+  aussen.addEventListener('pointermove', (e) => {
+    const alt = zeiger.get(e.pointerId);
+    if (!alt) return;
+    const neu = { x: e.clientX, y: e.clientY };
+    zeiger.set(e.pointerId, neu);
+    if (zeiger.size === 1) {
+      const dx = neu.x - alt.x;
+      const dy = neu.y - alt.y;
+      weg += Math.abs(dx) + Math.abs(dy);
+      beruehrt = true;
+      // Den Zeiger erst festhalten, wenn wirklich geschoben wird. Sonst
+      // landet ein Tipp auf einem Truck bei der Karte statt beim Knopf.
+      if (weg > 6 && !aussen.hasPointerCapture(e.pointerId)) {
+        try { aussen.setPointerCapture(e.pointerId); } catch { /* egal */ }
+      }
+      an.cx -= dx / an.sk;
+      an.cy -= dy / an.sk;
+      grenzen();
+      plane();
+      return;
+    }
+    if (zeiger.size === 2) {
+      const [a, b] = [...zeiger.values()];
+      const jetzt = Math.hypot(a.x - b.x, a.y - b.y);
+      if (pinch > 4 && jetzt > 4) {
+        const m = masse();
+        weg += 20;
+        zoomUm(jetzt / pinch, (a.x + b.x) / 2 - m.links, (a.y + b.y) / 2 - m.oben);
+      }
+      pinch = jetzt;
+    }
+  });
+
+  const loslassen = (e) => {
+    zeiger.delete(e.pointerId);
+    if (zeiger.size < 2) pinch = 0;
+  };
+  aussen.addEventListener('pointerup', loslassen);
+  aussen.addEventListener('pointercancel', loslassen);
+
+  aussen.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    const m = masse();
+    zoomUm(Math.exp(-e.deltaY * (e.deltaMode === 1 ? 0.04 : 0.0015)), e.clientX - m.links, e.clientY - m.oben);
+  }, { passive: false });
+
+  aussen.addEventListener('click', (e) => {
+    // Nach dem Schieben ist der Zeiger nicht mehr dort, wo er losging.
+    if (weg > 8) { weg = 0; return; }
     if (offenerHaufen) { offenerHaufen = null; zeichnen(); }
     if (!ortWaehlen) { aufLeer?.(); return; }
-    const b = flaeche.getBoundingClientRect();
-    const { skala, links, oben } = lage();
-    const x = (e.clientX - b.left - links) / skala;
-    const y = (e.clientY - b.top - oben) / skala;
+    const m = masse();
+    const { x, y } = zuBild(e.clientX - m.links, e.clientY - m.oben, m);
     ortWaehlen = false;
     aussen.classList.remove('waehlt');
     aufOrt?.(ausBild(x, y));
   });
 
-  const beiGroesse = () => zeichnen();
+  const zoomKnopf = (zeichen, name, faktor) => {
+    const k = h('button', { class: 'ersatz-zoom', type: 'button', 'aria-label': name, title: name }, zeichen);
+    k.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const m = masse();
+      const p = polster(m);
+      zoomUm(faktor, p.l + (m.w - p.l - p.r) / 2, p.o + (m.hh - p.o - p.u) / 2);
+    });
+    return k;
+  };
+  aussen.append(h('div', { class: 'ersatz-zoomleiste' },
+    zoomKnopf('+', 'Naeher', 1.9), zoomKnopf('−', 'Weiter weg', 1 / 1.9)));
+
+  const beiGroesse = () => { if (beruehrt) an.sk = Math.max(an.sk, skMin()); plane(); };
   addEventListener('resize', beiGroesse);
 
   zeichnen();
 
   return {
     ersatz: true,
-    setzePunkte(neu) { punkte = Array.isArray(neu) ? neu : []; zeichnen(); },
-    waehle(id) { gewaehlt = id || null; zeichnen(); },
-    zeigeIch(ort) { ich = ort && Number.isFinite(ort.lat) ? ort : null; zeichnen(); },
-    flieg() {},
-    passeAn() {},
+    setzePunkte(neu) { punkte = Array.isArray(neu) ? neu : []; plane(); },
+    waehle(id) { gewaehlt = id || null; plane(); },
+    zeigeIch(ort) { ich = ort && Number.isFinite(ort.lat) ? ort : null; plane(); },
+    flieg(ort, zoom = 13.5) {
+      if (!ort || !Number.isFinite(ort.lat)) return;
+      beruehrt = true;
+      // Dieselbe Zoomleiter wie bei der Strassenkarte, nur begrenzt: naeher
+      // als ein Stadtbild gibt diese Karte nicht her.
+      an.sk = Math.min(SK_MAX, Math.max(skMin(), 0.0032148 * 2 ** zoom));
+      const b = nachBild(ort.lat, ort.lon);
+      mitteAuf(b.x, b.y);
+      plane();
+    },
+    passeAn(liste) {
+      const gut = (liste || []).filter((t) => Number.isFinite(t.lat) && Number.isFinite(t.lon));
+      if (!gut.length) return;
+      beruehrt = true;
+      const bs = gut.map((t) => nachBild(t.lat, t.lon));
+      const x0 = Math.min(...bs.map((b) => b.x));
+      const x1 = Math.max(...bs.map((b) => b.x));
+      const y0 = Math.min(...bs.map((b) => b.y));
+      const y1 = Math.max(...bs.map((b) => b.y));
+      const m = masse();
+      const p = polster(m);
+      const vb = Math.max(80, m.w - p.l - p.r);
+      const vh = Math.max(80, m.hh - p.o - p.u);
+      an.sk = Math.min(SK_MAX, Math.max(skMin(), Math.min(vb / Math.max(40, x1 - x0), vh / Math.max(26, y1 - y0))));
+      mitteAuf((x0 + x1) / 2, (y0 + y1) / 2);
+      plane();
+    },
     themaSetzen() {},
-    zeichnen,
+    zeichnen: plane,
     ortWaehlenStarten() { ortWaehlen = true; aussen.classList.add('waehlt'); },
     weg() { removeEventListener('resize', beiGroesse); aussen.remove(); }
   };

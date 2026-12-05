@@ -9,10 +9,35 @@ const STIL = {
 };
 
 export const SCHWEIZ = { lat: 46.8182, lon: 8.2275, zoom: 7.2 };
-const GRENZEN = [[5.5, 45.5], [11.0, 48.0]];
+// Weit genug, damit die Schweiz auch neben dem Panel und ueber dem Blatt
+// ganz ins Bild passt: MapLibre klemmt jede Verschiebung, sobald das Bild
+// so gross ist wie dieser Rahmen. Nur gegen das Abdriften nach Afrika.
+const GRENZEN = [[0.5, 40.5], [16.5, 52.5]];
 
 /** Gitterweite fürs Zusammenfassen, in Bildpunkten. */
 const RASTER = 58;
+
+/**
+ * Die Kacheln bringen jeden Namen in mehreren Sprachen. Ohne Zutun zeigt
+ * der Stil die englische Fassung: "Switzerland" statt "Schweiz". Fuer eine
+ * Schweizer App ist das falsch, darum zuerst Deutsch, dann der Name vor Ort.
+ */
+function deutschBeschriften(karte) {
+  let stil;
+  try { stil = karte.getStyle(); } catch { return; }
+  for (const ebene of stil?.layers || []) {
+    if (ebene.type !== 'symbol' || !ebene.layout || !('text-field' in ebene.layout)) continue;
+    try {
+      karte.setLayoutProperty(ebene.id, 'text-field',
+        ebene.id.includes('country')
+          // Laender auf Deutsch: sonst steht "Switzerland" auf der Karte.
+          ? ['coalesce', ['get', 'name:de'], ['get', 'name']]
+          // Orte in der Landessprache, wie es die Schweiz schreibt:
+          // Sion, nicht Sitten, Delémont, nicht Delsberg.
+          : ['coalesce', ['get', 'name:latin'], ['get', 'name'], ['get', 'name:de']]);
+    } catch { /* diese Ebene nicht */ }
+  }
+}
 
 /** Mitte einer Gruppe in Bildpunkten. */
 function mitte(gruppe) {
@@ -63,7 +88,7 @@ export class Hauptkarte {
       style: STIL[thema] || STIL.hell,
       center: [SCHWEIZ.lon, SCHWEIZ.lat],
       zoom: SCHWEIZ.zoom,
-      minZoom: 6,
+      minZoom: 5.5,
       maxZoom: 19,
       maxBounds: GRENZEN,
       attributionControl: { compact: true },
@@ -77,6 +102,8 @@ export class Hauptkarte {
 
     this.karte.on('load', () => {
       this.bereit = true;
+      deutschBeschriften(this.karte);
+      this.#startAusschnitt();
       this.zeichnen();
       for (const f of this._warteschlange) f();
       this._warteschlange = [];
@@ -94,6 +121,39 @@ export class Hauptkarte {
     fehlerStillLegen(this.karte);
     this.#ersatzWennLeer(thema);
     return this.karte;
+  }
+
+  /**
+   * Beim Start die ganze Schweiz zeigen, aber nur im freien Teil: Panel
+   * und Blatt liegen ueber der Karte.
+   */
+  #startAusschnitt() {
+    const b = this.halter.getBoundingClientRect();
+    // Beim ersten Zeichnen steht data-art noch nicht immer, darum auch die
+    // Breite pruefen. Sonst rechnet das Handy mit dem Polster des Panels.
+    const handy = document.body.dataset.art === 'handy' || b.width < 700;
+    const pad = handy
+      ? { top: 24, right: 24, bottom: Math.round(b.height * 0.54), left: 24 }
+      : { top: 32, right: 32, bottom: 32, left: Math.min(600, b.width * 0.55) };
+    if (b.width < 80 || b.height < 80) return;
+    try {
+      // fitBounds rechnet ungleiches Polster doppelt und zoomt dann zu
+      // weit heraus. Darum erst auf die ganze Flaeche passen, dann um den
+      // freien Anteil verkleinern und um das halbe Polster schieben.
+      this.karte.fitBounds([[5.96, 45.82], [10.49, 47.81]], { animate: false });
+      const freiB = b.width - pad.left - pad.right;
+      const freiH = b.height - pad.top - pad.bottom;
+      if (freiB < 80 || freiH < 80) return;
+      // Wie gross die Schweiz jetzt ist, und wie stark sie kleiner werden
+      // muss, damit sie neben Panel und Blatt ganz ins Bild passt.
+      const ecke1 = this.karte.project([5.96, 47.81]);
+      const ecke2 = this.karte.project([10.49, 45.82]);
+      const istB = Math.abs(ecke2.x - ecke1.x);
+      const istH = Math.abs(ecke2.y - ecke1.y);
+      if (istB < 1 || istH < 1) return;
+      this.karte.setZoom(this.karte.getZoom() + Math.log2(Math.min(freiB / istB, freiH / istH)));
+      this.karte.panBy([(pad.right - pad.left) / 2, (pad.bottom - pad.top) / 2], { animate: false });
+    } catch { /* zu kleine Flaeche */ }
   }
 
   /**

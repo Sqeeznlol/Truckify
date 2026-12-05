@@ -198,3 +198,53 @@ Hinweiskasten statt einer Karte ist zu wenig.
 Erfolgskriterium: Mit gesperrten Kacheln zeigt die Startseite die Schweiz mit
 den Trucks, auf 390 px und 1440 px, hell und dunkel. Mit Kacheln bleibt die
 echte Strassenkarte. Drei Tests in `tests/karte.spec.js` halten das fest.
+
+## Phase 8: Die Ersatzkarte wird eine Landkarte (V18)
+
+Ein Umriss mit zehn Staedten war keine Karte. Wer in Zug steht, sieht nicht,
+wo er ist. Die Ersatzkarte hat jetzt denselben Inhalt wie eine gedruckte
+Uebersichtskarte, nur ohne Strassen.
+
+- [x] `app/data/karte-ch.json` (123 KB): Landesflaeche, Nachbarlaender,
+      Kantonsgrenzen, 13 Seen mit Namen, Fluesse und 1624 Orte mit
+      Einwohnerzahl. Alles vorprojiziert und als SVG-Pfad abgelegt, der
+      Browser rechnet nichts.
+- [x] `werkzeug/karte-neu.sh` erzeugt die Datei neu aus Natural Earth und
+      GeoNames. Ohne dieses Skript waere die Datei eine Blackbox.
+- [x] Zoom und Schieben: Rad, Pinch, zwei Knoepfe mit 44 px. Je naeher, desto
+      mehr Ortsnamen, von 25'000 Einwohnern herunter bis zum Dorf.
+- [x] Die Beschriftung weicht in acht Lagen aus und wird weggelassen, wenn
+      kein Platz ist. Nichts wird angeschnitten, und unter Panel und Blatt
+      steht kein Name.
+- [x] Die Quellen stehen unten rechts auf der Karte. GeoNames ist CC BY 4.0,
+      die Nennung ist Pflicht.
+- [x] Der eigene Standort wird abgelehnt, wenn das Geraet einen Punkt
+      ausserhalb der Schweiz meldet. Ohne GPS ortet ein Browser ueber die
+      Internet-Adresse, und die zeigt auf ein Rechenzentrum.
+
+Erfolgskriterium: Mit gesperrten Kacheln zeigt die Startseite eine Landkarte
+mit Zuerich, Genf, den Seen und den Trucks, auf 390 px und 1440 px, hell und
+dunkel. Zoomen bringt feinere Orte. Sieben Tests in `tests/karte.spec.js`.
+
+### Die echte Strassenkarte, mit Netz geprueft
+
+Die Ersatzkarte ist der Notnagel. Der richtige Fall ist die Strassenkarte von
+OpenFreeMap, und die laedt ueberall ausser im Artefakt-Rahmen. Sie wurde in
+dieser Runde zum ersten Mal mit Netz angeschaut, und dabei fiel auf:
+
+- [x] Die Karte schrieb "Switzerland" und "Mulhouse". Jetzt stehen Laender auf
+      Deutsch und Orte in der Landessprache: Schweiz, aber Sion und Delémont,
+      nicht Sitten und Delsberg.
+- [x] Der Startausschnitt lag zur Haelfte hinter dem Panel, auf dem Handy war
+      die Schweiz fast ganz unter dem Blatt. Jetzt passt die Karte die Schweiz
+      in den freien Teil ein, auf beiden Breiten.
+- [x] `maxBounds` war so eng wie die Schweiz. MapLibre klemmt dann jede
+      Verschiebung fest, und der Startausschnitt liess sich gar nicht setzen.
+      Der Rahmen geht jetzt bis Mitteleuropa, `minZoom` auf 5.5, damit die
+      ganze Schweiz auch auf 390 px ueber das Blatt passt.
+
+### Bekannte Luecke
+
+Die Ersatzkarte hat keine Strassen und keine Gemeindegrenzen. Natural Earth
+ist dafuer zu grob. Wer das will, braucht swisstopo swissTLMRegio, mehrere
+hundert MB. Die echte Karte hat Strassen, sie laedt nur im Artefakt nicht.
