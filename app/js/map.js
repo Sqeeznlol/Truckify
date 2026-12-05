@@ -1,6 +1,7 @@
 // Karte mit MapLibre GL und OpenFreeMap. Echte Strassenkarte, kein Schlüssel.
 
 import { h, esc, zeichen } from './core.js';
+import { ersatzKarte } from './karte-ersatz.js';
 
 const STIL = {
   hell: 'https://tiles.openfreemap.org/styles/positron',
@@ -26,41 +27,6 @@ function mlVorhanden() {
 }
 
 /**
- * Zeigt einen Hinweis ueber der Karte, wenn der Kartenstil nicht kommt.
- * Das passiert ohne Netz und ueberall dort, wo fremde Adressen gesperrt
- * sind. Ohne Hinweis bliebe nur eine leere Flaeche stehen.
- */
-function hinweisWennLeer(halter, karte, stil, sekunden = 7) {
-  let hinweis = null;
-  let uhr = null;
-  const weg = () => { if (hinweis) { hinweis.remove(); hinweis = null; } };
-
-  const zeigen = () => {
-    if (hinweis || !karte || (karte.loaded && karte.loaded())) return;
-    // Zwei verschiedene Gruende, zwei verschiedene Saetze. "Keine
-    // Verbindung" zu behaupten, waehrend die Verbindung steht, verwirrt.
-    const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
-    const nochmals = h('button', { class: 'knopf knopf-rand klein', type: 'button', text: 'Nochmals versuchen' });
-    nochmals.addEventListener('click', () => {
-      weg();
-      try { karte.setStyle(stil); } catch { /* der naechste Versuch zeigt den Hinweis wieder */ }
-      starten();
-    });
-    hinweis = h('div', { class: 'karte-hinweis' },
-      h('p', { text: offline ? 'Keine Verbindung' : 'Karte nicht geladen' }),
-      h('p', { text: 'Die Liste der Trucks steht trotzdem bereit.' }),
-      nochmals
-    );
-    halter.append(hinweis);
-  };
-
-  const starten = () => { clearTimeout(uhr); uhr = setTimeout(zeigen, sekunden * 1000); };
-  starten();
-  karte.on('load', () => { clearTimeout(uhr); weg(); });
-  karte.on('styledata', () => { clearTimeout(uhr); weg(); });
-}
-
-/**
  * Hauptkarte. Zeigt Trucks als Foto-Marker, fasst sie bei kleinem
  * Massstab zusammen und zeichnet den eigenen Standort.
  */
@@ -72,6 +38,8 @@ export class Hauptkarte {
     this.aufLeer = aufLeer || (() => {});
     this.punkte = [];
     this.marker = [];
+    this.ersatz = null;
+    this.ich = null;
     this.gewaehlt = null;
     this.ichMarker = null;
     this.ortWaehlen = false;
@@ -124,8 +92,51 @@ export class Hauptkarte {
       }
     });
     fehlerStillLegen(this.karte);
-    hinweisWennLeer(this.halter, this.karte, STIL[thema] || STIL.hell);
+    this.#ersatzWennLeer(thema);
     return this.karte;
+  }
+
+  /**
+   * Kommt der Kartenstil nicht, bleibt sonst eine leere Flaeche stehen.
+   * Dann uebernimmt die Ersatzkarte: Umriss der Schweiz mit den Trucks
+   * darauf. Sie laedt nichts nach und geht darum immer.
+   */
+  #ersatzWennLeer(thema, sekunden = 7) {
+    const k = this.karte;
+    if (!k) return;
+    const uhr = setTimeout(() => {
+      if (k.loaded && k.loaded()) return;
+      this.#aufErsatz(thema);
+    }, sekunden * 1000);
+    k.on('load', () => clearTimeout(uhr));
+    k.on('styledata', () => clearTimeout(uhr));
+  }
+
+  #aufErsatz(thema) {
+    if (this.ersatz) return;
+    try { this.karte.remove(); } catch { /* war schon weg */ }
+    this.karte = null;
+    this.halter.replaceChildren();
+    this.ersatz = ersatzKarte(this.halter, {
+      aufTruck: this.aufTruck, aufOrt: this.aufOrt, aufLeer: this.aufLeer
+    });
+    this.bereit = true;
+    this.ersatz.setzePunkte(this.punkte);
+    if (this.gewaehlt) this.ersatz.waehle(this.gewaehlt);
+    if (this.ich) this.ersatz.zeigeIch(this.ich);
+    for (const f of this._warteschlange) f();
+    this._warteschlange = [];
+    // Ein zweiter Versuch, falls das Netz spaeter da ist.
+    const nochmals = h('button', { class: 'knopf knopf-rand klein ersatz-nochmals', type: 'button', text: 'Karte laden' });
+    nochmals.addEventListener('click', () => {
+      this.ersatz.weg();
+      this.ersatz = null;
+      this.halter.replaceChildren();
+      this.bereit = false;
+      this.starten(thema);
+      this.setzePunkte(this.punkte);
+    });
+    this.halter.append(nochmals);
   }
 
   #spaeter(f) {
@@ -133,6 +144,7 @@ export class Hauptkarte {
   }
 
   themaSetzen(thema) {
+    if (this.ersatz) return;
     if (!this.karte) return;
     this.bereit = false;
     this.karte.setStyle(STIL[thema] || STIL.hell);
@@ -142,11 +154,13 @@ export class Hauptkarte {
   /** punkte: [{ id, lat, lon, name, foto, offen }] */
   setzePunkte(punkte) {
     this.punkte = (punkte || []).filter((p) => Number.isFinite(p.lat) && Number.isFinite(p.lon));
+    if (this.ersatz) { this.ersatz.setzePunkte(this.punkte); return; }
     this.zeichnen();
   }
 
   waehle(id, { fliegen = false } = {}) {
     this.gewaehlt = id;
+    if (this.ersatz) { this.ersatz.waehle(id); return; }
     this.zeichnen();
     if (fliegen && id) {
       const p = this.punkte.find((x) => x.id === id);
@@ -155,6 +169,8 @@ export class Hauptkarte {
   }
 
   zeigeIch(ort) {
+    this.ich = ort || null;
+    if (this.ersatz) { this.ersatz.zeigeIch(ort); return; }
     if (!this.karte) return;
     if (this.ichMarker) { this.ichMarker.remove(); this.ichMarker = null; }
     if (!ort) return;
@@ -165,11 +181,13 @@ export class Hauptkarte {
   }
 
   flieg(ort, zoom = 13.5) {
+    if (this.ersatz) return;
     if (!this.karte || !ort) return;
     this.#spaeter(() => this.karte.flyTo({ center: [ort.lon, ort.lat], zoom, duration: 800, essential: true }));
   }
 
   passeAn(punkte, pad) {
+    if (this.ersatz) return;
     if (!this.karte || !punkte?.length) return;
     this.#spaeter(() => {
       const b = new maplibregl.LngLatBounds();
@@ -179,6 +197,7 @@ export class Hauptkarte {
   }
 
   ortWaehlenStarten() {
+    if (this.ersatz) { this.ersatz.ortWaehlenStarten(); return; }
     this.ortWaehlen = true;
     this.halter.style.cursor = 'crosshair';
   }
@@ -190,6 +209,7 @@ export class Hauptkarte {
 
   /** Zeichnet Marker neu und fasst nahe Punkte zusammen. */
   zeichnen() {
+    if (this.ersatz) { this.ersatz.zeichnen(); return; }
     if (!this.karte || !this.bereit) return;
     this.#leeren();
     if (!this.punkte.length) return;
@@ -285,6 +305,7 @@ export class Hauptkarte {
   }
 
   weg() {
+    if (this.ersatz) { this.ersatz.weg(); this.ersatz = null; }
     this.#leeren();
     if (this.ichMarker) this.ichMarker.remove();
     if (this.karte) this.karte.remove();

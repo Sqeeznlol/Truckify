@@ -40,7 +40,7 @@ Niveau Apple und Uber Eats. Der Kunde soll die App bedienen können, als würde 
 ## Technik (entschieden)
 
 - Statische Web-App (PWA) ohne Build-Schritt: HTML, CSS, JavaScript-Module. Kein Framework.
-- Karte: MapLibre GL JS mit OpenFreeMap. Echte Strassenkarte, gratis, kein Schlüssel. Stil hell und dunkel an das Design anpassen.
+- Karte: MapLibre GL JS mit OpenFreeMap. Echte Strassenkarte, gratis, kein Schlüssel. Stil hell und dunkel an das Design anpassen. Kommen die Kacheln nicht (kein Netz, oder fremde Adressen gesperrt wie in der Artefakt-Vorschau), übernimmt nach sieben Sekunden die Ersatzkarte in `app/js/karte-ersatz.js`: Umriss der Schweiz, zehn Städte, die Trucks darauf, nichts nachgeladen.
 - Standort: echtes GPS des Geräts. Ohne Erlaubnis: Ortssuche und Tipp auf die Karte wie im Prototyp.
 - Daten, Anmeldung, Live-Updates und Fotos: Supabase, Region Zürich.
 - Ansehen geht ohne Konto: Karte, Trucks, Menü, Preise. Bestellen nur mit Konto, Anmeldung mit Google (Supabase OAuth, Provider Google). Trucks und Admin melden sich ebenfalls mit Google an, der E-Mail-Link bleibt als zweiter Weg. Admin ist, wer in der Tabelle `admins` steht. Anonyme Anmeldung wird nicht verwendet, die Datenbank weist sie mit `public.hat_konto()` ab.

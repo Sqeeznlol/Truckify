@@ -756,3 +756,53 @@ body[data-art='handy'] #breitseite { display: none; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
+
+/* ---------- Ersatzkarte ohne Kacheln ---------- */
+
+/* Kommen die Kacheln nicht, zeigt die App den Umriss der Schweiz mit den
+   Trucks darauf. Sie steckt ganz in der App und geht darum immer. */
+.ersatz-karte { position: absolute; inset: 0; background: var(--bg-2); }
+.ersatz-karte.waehlt { cursor: crosshair; }
+/* Panel und Blatt liegen ueber der Karte, darum bleibt dort Platz frei. */
+.ersatz-innen { position: absolute; inset: 24px; }
+body[data-art='desktop'] .ersatz-innen { left: 560px; }
+body[data-art='handy'] .ersatz-innen { inset: 16px 16px 54% 16px; }
+.ersatz-karte svg { width: 100%; height: 100%; display: block; }
+.ersatz-land {
+  fill: var(--bg-3); stroke: var(--linie-stark); stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+.ersatz-staedte circle { fill: var(--fg-3); }
+.ersatz-staedte text { fill: var(--fg-3); font-family: inherit; font-weight: 560; }
+.ersatz-marker { position: absolute; inset: 0; pointer-events: none; }
+.ersatz-punkt, .ersatz-ich {
+  position: absolute; transform: translate(-50%, -50%);
+  border-radius: 999px; pointer-events: auto;
+}
+.ersatz-punkt {
+  width: 34px; height: 34px; padding: 0; cursor: pointer;
+  border: 2px solid var(--flaeche); background: var(--blau);
+  box-shadow: var(--schatten-s); overflow: hidden;
+}
+.ersatz-punkt img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ersatz-punkt.ist-gewaehlt { border-color: var(--blau); transform: translate(-50%, -50%) scale(1.18); }
+.ersatz-punkt:focus-visible { outline: 2px solid var(--blau); outline-offset: 2px; }
+.ersatz-ich {
+  width: 16px; height: 16px; background: var(--blau);
+  border: 3px solid var(--flaeche); box-shadow: var(--schatten-s);
+}
+.ersatz-haufen {
+  position: absolute; transform: translate(-50%, -50%);
+  width: 38px; height: 38px; padding: 0; cursor: pointer; pointer-events: auto;
+  border: 2px solid var(--flaeche); border-radius: 999px;
+  background: var(--fg); color: var(--bg);
+  box-shadow: var(--schatten-s);
+  font: inherit; font-size: var(--klein); font-weight: 620;
+}
+.ersatz-haufen:focus-visible { outline: 2px solid var(--blau); outline-offset: 2px; }
+.ersatz-nochmals {
+  position: absolute; left: 50%; bottom: 16px; transform: translateX(-50%);
+  z-index: 2; min-height: 38px; padding: 0 16px; background: var(--flaeche);
+}
+/* Auf dem Handy liegt unten das Blatt, darum steht der Knopf oben. */
+body[data-art='handy'] .ersatz-nochmals { bottom: auto; top: 16px; }

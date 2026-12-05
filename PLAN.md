@@ -174,3 +174,27 @@ aber trotzdem gut aussehen, denn er tritt auch im Zug ohne Empfang auf.
   Knopf war unerreichbar. Er steht jetzt bei 24 Prozent Hoehe.
 - Die kleine Karte auf der Truckseite und im Portal verschwindet, statt als
   leere graue Flaeche stehen zu bleiben. Adresse und Route-Knopf genuegen.
+
+## Phase 7: Die Karte geht immer (V17)
+
+Die Strassenkarte braucht Kacheln von tiles.openfreemap.org. Der Artefakt-Rahmen
+sperrt fremde Adressen, darum laedt sie dort nie, und ohne Netz auch nicht. Ein
+Hinweiskasten statt einer Karte ist zu wenig.
+
+- [x] `app/js/karte-ersatz.js`: Umriss der Schweiz auf 190 Punkte vereinfacht,
+      in Mercator gerechnet, als SVG-Pfad in der Datei. Dazu zehn Staedte zur
+      Orientierung. Laedt nichts nach, kennt keinen Zoom.
+- [x] `Hauptkarte` schaltet nach sieben Sekunden ohne Kartenstil darauf um und
+      leitet alle ihre Methoden dorthin. Ein Knopf "Karte laden" versucht es
+      neu, falls das Netz spaeter da ist.
+- [x] Ohne Zoom liegen nahe Trucks uebereinander: sie werden nach Abstand
+      gruppiert, bekommen eine Zahl, und ein Tipp legt sie in einen Ring
+      auseinander.
+- [x] Panel und Blatt liegen ueber der Karte, die Ersatzkarte laesst ihnen
+      Platz, damit die ganze Schweiz sichtbar bleibt.
+- [x] Die kleine Karte auf der Truckseite faellt weiterhin weg, statt leer zu
+      bleiben. Dort genuegen Adresse und Route-Knopf.
+
+Erfolgskriterium: Mit gesperrten Kacheln zeigt die Startseite die Schweiz mit
+den Trucks, auf 390 px und 1440 px, hell und dunkel. Mit Kacheln bleibt die
+echte Strassenkarte. Drei Tests in `tests/karte.spec.js` halten das fest.
