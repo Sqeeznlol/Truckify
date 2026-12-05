@@ -8,6 +8,7 @@ import { daten, mitDatenbank, SPOT_ARTEN } from './data.js';
 import { emailAnmeldung } from './anmeldung.js';
 import { wahlKarte, miniKarte } from './map.js';
 import { konfig, impressumVollstaendig } from './konfig.js';
+import { platzZeilenLesen, plaetzeOrten } from './plaetze.js';
 
 const TABS = [
   ['plaetze', 'Plätze'],
@@ -86,7 +87,7 @@ async function tabPlaetze(ctx, rumpf) {
   );
 
   if (!spots.length) {
-    rumpf.append(leerZustand('Noch kein Platz', 'Plätze kommen später halb automatisch aus Baugesuchen. Bis dahin von Hand anlegen.'));
+    rumpf.append(leerZustand('Noch kein Platz', 'Einzeln anlegen, oder eine Liste aus den Baugesuchen einlesen.'));
   } else {
     const karte = h('div', { class: 'feldkarte' });
     for (const s of spots) {
@@ -112,6 +113,100 @@ async function tabPlaetze(ctx, rumpf) {
     class: 'knopf knopf-rand knopf-breit', type: 'button',
     onclick: () => platzFenster(ctx, null)
   }, zeichen('plus'), 'Platz anlegen'));
+
+  rumpf.append(h('button', {
+    class: 'knopf knopf-rand knopf-breit', type: 'button',
+    onclick: () => importFenster(ctx)
+  }, 'Liste einlesen'));
+}
+
+/**
+ * Mehrere Plaetze aus einer Liste. Gedacht fuer Baugesuche, die die
+ * Gemeinden veroeffentlichen: kopieren, einfuegen, einlesen. Die App
+ * setzt den Punkt in die Ortsmitte, genau macht ihn der Mensch danach.
+ */
+function importFenster(ctx) {
+  const feld = h('textarea', {
+    class: 'feld', rows: '7',
+    placeholder: 'Baarerstrasse 12, 6300 Zug; baustelle; 40; strom\nSeestrasse 8, 6330 Cham; zwischennutzung; 25'
+  });
+  const liste = h('div', { class: 'block', style: 'gap:8px' });
+  const fehlerEl = h('p', { class: 'feld-fehler' });
+  let bereit = [];
+  let zu;
+
+  const anlegen = h('button', { class: 'knopf knopf-haupt', type: 'button', text: 'Plätze anlegen', disabled: true });
+
+  const lesen = h('button', { class: 'knopf knopf-rand', type: 'button', text: 'Einlesen' });
+  lesen.addEventListener('click', async () => {
+    fehlerEl.textContent = '';
+    liste.replaceChildren();
+    lesen.disabled = true;
+    try {
+      const roh = platzZeilenLesen(feld.value);
+      if (!roh.length) { fehlerEl.textContent = 'Keine Zeile erkannt.'; return; }
+      const geprueft = await plaetzeOrten(roh, (t, n) => daten.orteSuchen(t, n));
+      bereit = geprueft.filter((p) => !p.fehler);
+
+      const karte = h('div', { class: 'feldkarte' });
+      for (const p of geprueft) {
+        karte.append(reihe({
+          titel: p.adresse,
+          text: p.fehler
+            ? p.fehler
+            : [SPOT_ARTEN[p.art], `${p.personen} Personen`, p.strom ? 'Strom' : 'kein Strom', `Ort ${p.ort}`].join(' · '),
+          marke: p.fehler ? h('span', { class: 'marke', text: 'Fehlt' }) : null
+        }));
+      }
+      liste.append(karte);
+      liste.append(h('p', { class: 'klein gedimmt',
+        text: `${bereit.length} von ${geprueft.length} Zeilen sind bereit. Der Punkt liegt in der Ortsmitte und ist danach je Platz auf der Karte nachzuziehen.` }));
+      anlegen.disabled = bereit.length === 0;
+    } catch (e) {
+      fehlerEl.textContent = e.message || 'Das hat nicht geklappt.';
+    } finally {
+      lesen.disabled = false;
+    }
+  });
+
+  anlegen.addEventListener('click', async () => {
+    anlegen.disabled = true;
+    anlegen.textContent = 'Wird angelegt…';
+    let ok = 0;
+    const schief = [];
+    for (const p of bereit) {
+      try {
+        await daten.spotSpeichern({
+          adresse: p.adresse, art: p.art, personen: p.personen,
+          strom: p.strom, lat: p.lat, lon: p.lon
+        });
+        ok++;
+      } catch (e) {
+        schief.push(`${p.adresse}: ${e.message}`);
+      }
+    }
+    meldung(`${ok} ${ok === 1 ? 'Platz' : 'Plätze'} angelegt`);
+    if (schief.length) {
+      fehlerEl.textContent = `${schief.length} nicht angelegt. ${schief[0]}`;
+      anlegen.disabled = false;
+      anlegen.textContent = 'Plätze anlegen';
+      return;
+    }
+    zu();
+    ctx.neuZeichnen();
+  });
+
+  zu = fenster({
+    titel: 'Liste einlesen',
+    rumpf: h('div', { class: 'block' },
+      h('p', { class: 'klein gedimmt', text: 'Eine Zeile je Platz: Adresse; Art; Personen; Strom. Alles nach der Adresse ist freiwillig. Zeilen mit # werden übersprungen.' }),
+      feld,
+      h('div', null, lesen),
+      liste,
+      fehlerEl
+    ),
+    fuss: [anlegen]
+  });
 }
 
 function kennzahl(titel, wert) {

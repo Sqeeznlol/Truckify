@@ -1,6 +1,6 @@
 # Plan Truckify
 
-Stand 05.12.2026: Phase 0 und Phase 1 erledigt. Phase 3 vorbereitet, soweit es ohne Konten geht. Das Supabase-Projekt steht (udnhdfkppdoqipdiapui). Schema, Zugriffsregeln, Funktionen und Regeltests liegen in `supabase/`, geprüft gegen Postgres 16. Die App kann beides: ohne Eintrag in `app/js/konfig.js` läuft sie als Demo, mit Adresse und öffentlichem Schlüssel gegen Supabase. Nächster Schritt: Julian spielt die SQL-Dateien im Dashboard ein, schaltet anonyme Anmeldung und E-Mail-Link ein und trägt Adresse und Schlüssel in `app/js/konfig.js` ein.
+Stand 05.12.2026: Phase 0, 1 und 2 im Code erledigt, Phase 4 bis auf die Online-Zahlung ebenfalls. Phase 3 vorbereitet, soweit es ohne Konten geht. Das Supabase-Projekt steht (udnhdfkppdoqipdiapui). Schema, Zugriffsregeln, Funktionen und Regeltests liegen in `supabase/`, geprüft gegen Postgres 16. Die App kann beides: ohne Eintrag in `app/js/konfig.js` läuft sie als Demo, mit Adresse und öffentlichem Schlüssel gegen Supabase. Nächster Schritt: Julian spielt die SQL-Dateien im Dashboard ein, schaltet anonyme Anmeldung und E-Mail-Link ein und trägt Adresse und Schlüssel in `app/js/konfig.js` ein.
 
 Regel: Immer nur der nächste offene Schritt. Nach jedem Schritt prüfen, abhaken, hier nachführen.
 
@@ -57,16 +57,21 @@ Erfolg: Zwei Browser, ein Kunde und ein Truck. Die Bestellung erscheint beim Tru
 
 Erfolg: Die App läuft unter der eigenen Adresse, ein Fremder kann ohne Konto bestellen, ein Truck kann sich selbst eintragen.
 
-## Phase 4: Danach
+## Phase 4: Danach (V12)
 
-- [ ] Push-Meldungen bei neuer Bestellung und bei «bereit».
-- [ ] Online-Zahlung mit Twint (Payrexx oder Datatrans, braucht Händlervertrag).
-- [ ] Schutz vor Missbrauch (Cloudflare Turnstile).
-- [ ] Plätze aus Baugesuchen halb automatisch erfassen.
+- [x] Push-Meldungen bei neuer Bestellung und bei «bereit». `supabase/05_push.sql`, Edge-Funktion `push-senden`, im Browser `app/js/push.js`. Schalter im Profil und im Portal. Ohne Schlüssel im Vault passiert nichts, die Bestellung geht trotzdem durch.
+- [ ] Online-Zahlung mit Twint. Nicht gebaut, braucht einen Händlervertrag. Entscheidungsgrundlage und der Bauplan stehen in `ZAHLUNG.md`. Julian.
+- [x] Schutz vor Missbrauch (Cloudflare Turnstile). `supabase/06_turnstile.sql`, Edge-Funktion `turnstile-pruefen`, im Browser `app/js/schutz.js`. Scharf erst, wenn im Vault `turnstile_an` auf `ja` steht.
+- [x] Plätze aus Baugesuchen halb automatisch erfassen. In der Verwaltung «Liste einlesen»: Zeilen einfügen, die App liest Adresse, Art, Personen und Strom und setzt den Punkt in die Ortsmitte. Genau macht ihn der Mensch danach auf der Karte.
+
+Geprüft am 05.12.2026: 90 Tests laufen durch, die Regeltests der Datenbank bestehen 26 von 26 auf Postgres 16. Screenshots von Meldungen und Liste einlesen auf 1440 px und 390 px, hell und dunkel, angeschaut. Echt verschickt oder echt geprüft wurde nichts: weder eine Push-Meldung noch ein Turnstile-Nachweis.
 
 ## Was Julian selbst tun muss
 
 - Supabase-Projekt anlegen oder die Anmeldung in der CLI bestätigen (Phase 2).
+- Push-Meldungen einrichten: VAPID-Schlüssel erzeugen, Funktion veröffentlichen, Secrets und Vault setzen (Phase 4, Schritte in `supabase/LIESMICH.md`).
+- Turnstile einrichten: Site bei Cloudflare anlegen, Secret setzen, dann scharf schalten (Phase 4).
+- Entscheiden, ob und wie online bezahlt wird (`ZAHLUNG.md`).
 - Cloudflare Pages mit GitHub verbinden und die Domain kaufen (Phase 3).
 - Impressum und Datenschutz liefern und prüfen lassen (Phase 3).
 
@@ -81,6 +86,9 @@ Erfolg: Die App läuft unter der eigenen Adresse, ein Fremder kann ohne Konto be
 - 05.12.2026: `reports` hängt bewusst an keinem Fremdschlüssel und trägt den Truck-Namen als Kopie. Eine Meldung ist ein Beleg und soll den gemeldeten Truck überleben. Zwei Fremdschlüssel mit «set null» auf derselben Zeile gerieten sich beim Löschen eines Zugangs ausserdem in die Quere.
 - 05.12.2026: Die Hilfsfunktionen `ist_admin` und `ist_mein_truck` brauchen das Ausführungsrecht auch für `anon`, weil Regeln sie aufrufen, die für Gäste gelten. Ohne das sieht ein Gast keinen einzigen Truck.
 - 05.12.2026: Bestellpositionen stehen als `jsonb` in `orders`, nicht in einer eigenen Tabelle. Sie ändern sich nach dem Anlegen nie und werden ausschliesslich von `public.bestellen()` geschrieben.
+- 05.12.2026: Push und Turnstile hängen beide an einem Eintrag im Vault. Fehlt er, läuft alles wie vorher. Das ist Absicht: eine halb eingerichtete Meldung darf nie eine Bestellung verhindern, und ein halb eingerichteter Schutz darf nie alle aussperren.
+- 05.12.2026: Der Ausloeser für Push nennt die Spalte `nummer`, nicht `abholnummer`. Der falsche Name fiel erst in den Regeltests auf, nicht beim Einspielen: plpgsql prüft Feldnamen erst beim Ausführen.
+- 05.12.2026: Freigaben für Turnstile schreibt allein die Edge-Funktion mit dem Dienstschlüssel. Der Browser hat auf `turnstile_frei` kein `insert`, sonst könnte er sich selbst freigeben.
 - 05.12.2026: Das Foto wird vor dem Hochladen auf eine Leinwand neu gezeichnet. Das entfernt alle Zusatzangaben der Kamera, auch den Aufnahmeort, ohne eine zusätzliche Bibliothek. Hochgeladen wird nie die Datei des Geräts.
 - 05.12.2026: Eine Karte ohne geladenen Stil blieb eine leere Fläche. Jetzt erscheint nach sieben Sekunden ein Hinweis. Das greift ohne Netz und überall dort, wo fremde Adressen gesperrt sind, etwa in der Artefakt-Vorschau.
 - 05.12.2026: `data.js` lädt die Datenschicht mit `await` auf oberster Ebene. Dadurch läuft `boot.js` erst nach dem `load`-Ereignis, ein `addEventListener('load', ...)` feuert nie mehr. Der Service Worker meldet sich jetzt sofort an, wenn das Laden schon fertig ist.

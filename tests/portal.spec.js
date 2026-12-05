@@ -134,6 +134,29 @@ test.describe('Verwaltung', () => {
     await expect(page.getByRole('button', { name: 'Beispiel-Daten entfernen' })).toBeVisible();
   });
 
+  test('Liste aus Baugesuchen einlesen', async ({ page }) => {
+    await page.goto('/index.html#/admin');
+    await page.getByRole('button', { name: 'Als Betreiber anmelden' }).click();
+    await page.getByRole('button', { name: 'Liste einlesen' }).click();
+
+    const dialog = page.getByRole('dialog');
+    await dialog.locator('textarea').fill(
+      '# Fantasiedaten\n' +
+      'Pruefweg 3, 6300 Zug; baustelle; 40; strom\n' +
+      'Pruefgasse 9, 6330 Cham; zwischennutzung; 25\n' +
+      'zu kurz\n'
+    );
+    await dialog.getByRole('button', { name: 'Einlesen' }).click();
+
+    await expect(dialog.getByText('2 von 3 Zeilen sind bereit', { exact: false })).toBeVisible({ timeout: 15000 });
+    await expect(dialog.getByText('Fehlt').first()).toBeVisible();
+
+    await dialog.getByRole('button', { name: 'Plätze anlegen' }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page.getByText('Pruefweg 3, 6300 Zug')).toBeVisible();
+    await expect(page.getByText('Pruefgasse 9, 6330 Cham')).toBeVisible();
+  });
+
   test('Platz anlegen', async ({ page }) => {
     await page.goto('/index.html#/admin');
     await page.getByRole('button', { name: 'Als Betreiber anmelden' }).click();
