@@ -463,6 +463,24 @@ grant update on public.reports to authenticated;
 -- Fehler tragen vorne eine Kennung, die der Client auswertet:
 -- nicht-erlaubt, nicht-gefunden, grenze, besetzt, ungueltig.
 
+/* ---------- Konto ---------- */
+
+-- Bestellen, bewerten, melden und einen Truck eintragen geht nur mit
+-- einem echten Konto. Ein anonymer Zugang zaehlt nicht, auch wenn er in
+-- Supabase einmal eingeschaltet werden sollte.
+create or replace function public.hat_konto()
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select auth.uid() is not null
+     and coalesce(auth.jwt() ->> 'is_anonymous', 'false') <> 'true';
+$$;
+
+grant execute on function public.hat_konto() to authenticated;
+
 /* ---------- Truck anlegen ---------- */
 
 -- Ein Truck traegt sich selbst ein. Geprueft wird er spaeter vom
@@ -481,7 +499,7 @@ as $$
 declare
   v_truck public.trucks;
 begin
-  if auth.uid() is null then
+  if not public.hat_konto() then
     raise exception 'nicht-erlaubt: Nicht angemeldet';
   end if;
   if exists (select 1 from public.trucks t where t.inhaber = auth.uid()) then
@@ -535,7 +553,7 @@ declare
   v_vorname  text;
   v_order    public.orders;
 begin
-  if v_kunde is null then
+  if not public.hat_konto() then
     raise exception 'nicht-erlaubt: Nicht angemeldet';
   end if;
 
@@ -822,7 +840,7 @@ as $$
 declare
   v_review public.reviews;
 begin
-  if auth.uid() is null then
+  if not public.hat_konto() then
     raise exception 'nicht-erlaubt: Nicht angemeldet';
   end if;
   if p_sterne is null or p_sterne < 1 or p_sterne > 5 then
@@ -866,7 +884,7 @@ declare
   v_grund  text;
   v_report public.reports;
 begin
-  if auth.uid() is null then
+  if not public.hat_konto() then
     raise exception 'nicht-erlaubt: Nicht angemeldet';
   end if;
 

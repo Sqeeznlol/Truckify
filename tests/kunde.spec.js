@@ -66,7 +66,10 @@ test.describe('Kundenablauf', () => {
     await expect(page.locator('.korb-balken')).toBeVisible();
     await page.locator('.korb-balken button', { hasText: 'Weiter' }).click();
 
-    // Warenkorb
+    // Warenkorb: ohne Konto geht es nicht weiter.
+    await expect(page.getByRole('heading', { name: 'Zum Bestellen anmelden' })).toBeVisible();
+    await page.locator('button', { hasText: 'Mit Google anmelden' }).click();
+
     await expect(page.getByRole('heading', { name: 'Abholung' })).toBeVisible();
     await expect(page.locator('.menu-posten')).not.toHaveCount(0);
     await page.locator('input[placeholder="Vorname"]').fill('Testine');
@@ -94,6 +97,7 @@ test.describe('Kundenablauf', () => {
     await startseite(page);
     const ergebnis = await page.evaluate(async () => {
       const { daten } = await import('./js/data.js');
+      await daten.anmeldenGoogle();
       const heute = new Date().toISOString().slice(0, 10);
       const eintraege = await daten.entdecken(heute);
       const passend = eintraege.find((e) => e.offen && e.truck.vorbestellung && e.menuVorschau.length);

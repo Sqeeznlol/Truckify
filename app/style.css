@@ -185,6 +185,17 @@ img { display: block; max-width: 100%; }
 ::-webkit-scrollbar-thumb:hover { background: var(--fg-3); background-clip: content-box; }
 ::-webkit-scrollbar-corner { background: transparent; }
 
+/* In den Flaechen der App selbst gar keine Leiste. Auf Windows ist sie fest
+   eingeblendet, frisst Platz und zieht einen grauen Strich durch die Liste.
+   Dass eine Liste weitergeht, zeigt der angeschnittene naechste Eintrag. */
+.seiten-rumpf, .breit-rumpf, .fenster-rumpf, #blatt .blatt-rumpf {
+  scrollbar-width: none;
+}
+.seiten-rumpf::-webkit-scrollbar,
+.breit-rumpf::-webkit-scrollbar,
+.fenster-rumpf::-webkit-scrollbar,
+#blatt .blatt-rumpf::-webkit-scrollbar { width: 0; height: 0; }
+
 /* ---------- Schaltflächen ---------- */
 
 .knopf {

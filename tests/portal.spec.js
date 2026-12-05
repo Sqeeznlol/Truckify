@@ -87,6 +87,7 @@ test.describe('Truck-Portal', () => {
 
     const bestellt = await page.evaluate(async () => {
       const { daten } = await import('./js/data.js');
+      await daten.anmeldenGoogle();
       const heute = new Date().toISOString().slice(0, 10);
       const eintraege = await daten.entdecken(heute);
       const passend = eintraege.find((e) => e.offen && e.truck.vorbestellung && e.menuVorschau.length);

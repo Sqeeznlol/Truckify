@@ -9,6 +9,7 @@ import { daten, mitDatenbank, STATUS_TEXT, OFFENE_STATUS, MAX_OFFEN } from './da
 import { pushSchalter } from './push.js';
 import { installBlock } from './install.js';
 import { schutzPruefen } from './schutz.js';
+import { anmeldeBlock, googleKnopf } from './anmeldung.js';
 import { miniKarte, routeUrl, SCHWEIZ } from './map.js';
 import { konfig, impressumVollstaendig } from './konfig.js';
 
@@ -835,6 +836,23 @@ export async function ansichtWarenkorb(ctx) {
   );
   neuZeichnen();
 
+  // Bestellen geht nur mit Konto: der Truck muss wissen, wer abholt, und
+  // Abholnummer, Status und Bewertung haengen an diesem Konto.
+  if (!daten.angemeldet()) {
+    wurzel.append(
+      h('div', { class: 'trenner' }),
+      h('div', { class: 'reihe', style: 'padding:0' },
+        h('div', { class: 'reihe-inhalt' }, h('div', { style: 'font-weight:560', text: 'Total' })),
+        totalEl),
+      h('div', { class: 'trenner' }),
+      anmeldeBlock(ctx, {
+        titel: 'Zum Bestellen anmelden',
+        text: 'Der Warenkorb bleibt erhalten. Nach der Anmeldung geht es hier weiter.'
+      })
+    );
+    return { art: 'seite', titel: 'Warenkorb', zurueck: true, el: wurzel };
+  }
+
   // Abholzeit
   const zeiten = abholZeiten(plan);
   const zeitFeld = h('select', { class: 'feld' },
@@ -1066,6 +1084,18 @@ export async function ansichtBestellung(ctx, id) {
 /* ---------- Bestellungen ---------- */
 
 export async function ansichtBestellungen(ctx) {
+  // Ohne Konto gibt es nichts zu zeigen: Bestellungen haengen am Konto.
+  if (!daten.angemeldet()) {
+    return {
+      art: 'entdecken', titel: 'Bestellungen',
+      el: h('div', { class: 'block' },
+        h('h1', { class: 't2', text: 'Bestellungen' }),
+        anmeldeBlock(ctx, {
+          text: 'Melde dich an, dann siehst du hier deine Bestellungen mit Status und Abholnummer.'
+        })),
+      kartenPunkte: null
+    };
+  }
   const alle = await daten.meineBestellungen();
   const offene = alle.filter((b) => OFFENE_STATUS.includes(b.status));
   const alte = alle.filter((b) => !OFFENE_STATUS.includes(b.status));
@@ -1121,6 +1151,29 @@ export async function ansichtProfil(ctx) {
 
   wurzel.append(h('h1', { class: 't2', text: 'Profil' }));
 
+  // Konto. Bestellen geht nur angemeldet, darum steht es zuoberst.
+  const konto = daten.konto();
+  wurzel.append(
+    h('div', { class: 'block', style: 'gap:8px' },
+      h('h2', { class: 't3', text: 'Konto' }),
+      konto
+        ? h('div', { class: 'feldkarte' },
+            reihe({
+              titel: konto.name || konto.email || 'Angemeldet',
+              text: konto.name && konto.email ? konto.email : 'Mit Google angemeldet'
+            }),
+            reihe({
+              titel: 'Abmelden',
+              pfeil: true,
+              aufKlick: async () => { await daten.abmelden(); meldung('Abgemeldet'); ctx.neuZeichnen(); }
+            })
+          )
+        : h('div', { class: 'block', style: 'gap:10px;max-width:420px' },
+            h('p', { class: 'gedimmt', text: 'Nicht angemeldet. Zum Bestellen braucht es ein Konto.' }),
+            googleKnopf(ctx))
+    )
+  );
+
   wurzel.append(
     h('div', { class: 'block', style: 'gap:8px' },
       h('h2', { class: 't3', text: 'Standort' }),
@@ -1163,14 +1216,6 @@ export async function ansichtProfil(ctx) {
     pfeil: true,
     aufKlick: () => ctx.router.geh('admin')
   }));
-  if (rolle !== 'kunde') {
-    portalKarte.append(reihe({
-      titel: 'Abmelden',
-      text: `Jetzt angemeldet als ${rolle === 'truck' ? 'Truck' : 'Betreiber'}`,
-      pfeil: true,
-      aufKlick: async () => { await daten.abmelden(); meldung('Abgemeldet'); ctx.neuZeichnen(); }
-    }));
-  }
   wurzel.append(h('div', { class: 'block', style: 'gap:8px' }, h('h2', { class: 't3', text: 'Für Betreiber' }), portalKarte));
 
   const push = pushSchalter({

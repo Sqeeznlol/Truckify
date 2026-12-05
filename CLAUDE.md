@@ -43,7 +43,7 @@ Niveau Apple und Uber Eats. Der Kunde soll die App bedienen können, als würde 
 - Karte: MapLibre GL JS mit OpenFreeMap. Echte Strassenkarte, gratis, kein Schlüssel. Stil hell und dunkel an das Design anpassen.
 - Standort: echtes GPS des Geräts. Ohne Erlaubnis: Ortssuche und Tipp auf die Karte wie im Prototyp.
 - Daten, Anmeldung, Live-Updates und Fotos: Supabase, Region Zürich.
-- Kunden bestellen ohne Konto-Hürde (anonyme Anmeldung bei Supabase, jeder bekommt eine eigene Kennung). Trucks und Admin melden sich per E-Mail-Link an. Admin ist, wer in der Tabelle `admins` steht.
+- Ansehen geht ohne Konto: Karte, Trucks, Menü, Preise. Bestellen nur mit Konto, Anmeldung mit Google (Supabase OAuth, Provider Google). Trucks und Admin melden sich ebenfalls mit Google an, der E-Mail-Link bleibt als zweiter Weg. Admin ist, wer in der Tabelle `admins` steht. Anonyme Anmeldung wird nicht verwendet, die Datenbank weist sie mit `public.hat_konto()` ab.
 - Hosting: Cloudflare Pages aus einem privaten GitHub-Repo. Ausgabeordner ist `app`.
 - Tests: Playwright.
 - Später, nicht jetzt: Push-Meldungen, Online-Zahlung (Twint über Payrexx oder Datatrans), Schutz vor Missbrauch (Cloudflare Turnstile).

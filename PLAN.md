@@ -137,3 +137,26 @@ Geprueft mit zwei Messskripten ueber alle vierzehn Adressen, 390 px und 1440 px:
 kein Element ragt aus dem Fenster, kein Text wird unbeabsichtigt gekappt, und
 am Ende jeder Liste steht der letzte Eintrag frei ueber der Leiste. Die einzige
 gewollte Ellipse ist die Gerichtzeile in der Truckliste.
+
+## Phase 6: Bestellen nur mit Konto (V15)
+
+Entscheid von Julian am 05.12.2026: Bestellen geht nur mit Konto, und zwar mit
+dem Google-Konto. Ansehen bleibt offen, ohne Anmeldung.
+
+- [x] Datenschicht: `angemeldet()`, `konto()` und `anmeldenGoogle()` in beiden
+      Umsetzungen. Die anonyme Anmeldung bei Supabase faellt weg.
+- [x] Warenkorb zeigt ohne Konto Posten und Total, danach den Anmeldeblock.
+      Der Warenkorb bleibt ueber die Anmeldung erhalten.
+- [x] Reiter Bestellungen und Profil zeigen ohne Konto den Weg zur Anmeldung.
+- [x] Truck-Portal und Verwaltung: Google zuerst, E-Mail-Link darunter.
+- [x] Datenbank: `public.hat_konto()` weist anonyme Zugaenge ab, geprueft in
+      bestellen, bewerten, melden und truck_anlegen.
+- [x] Scrollbalken in den Flaechen der App ausgeblendet. Auf Windows war er
+      fest eingeblendet und zog einen grauen Strich durch die Liste.
+- [ ] Julian: in Supabase den Provider Google einschalten, Client-ID und
+      Secret aus der Google Cloud Console eintragen, als zugelassene
+      Weiterleitung die eigene Adresse setzen. Anonyme Anmeldung ausschalten.
+
+Erfolgskriterium: Ohne Konto kommt man bis zum Warenkorb und sieht das Total,
+aber nicht weiter. Nach der Anmeldung geht es ohne Umweg weiter, der Korb ist
+noch da. Ein Bestellversuch ohne Konto scheitert auch an der Datenschicht.

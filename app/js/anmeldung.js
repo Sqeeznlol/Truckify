@@ -1,11 +1,51 @@
-// Anmeldung fuer Trucks und den Betreiber.
+// Anmeldung.
 //
-// Mit Datenbank kommt ein Link per E-Mail. Ohne Datenbank, also in der
-// Fassung mit Beispiel-Daten, wird einfach eine Rolle gewaehlt.
+// Kunden melden sich mit ihrem Google-Konto an, denn bestellen geht nur
+// mit Konto. Trucks und der Betreiber koennen zusaetzlich einen Link per
+// E-Mail bekommen. Ohne Datenbank wird beides nur nachgestellt.
 
 import { h, reihe, meldung, fenster } from './core.js';
 import { daten, mitDatenbank } from './data.js';
 import { schutzPruefen } from './schutz.js';
+
+/**
+ * Knopf, der die Anmeldung mit dem Google-Konto startet. Mit Datenbank
+ * verlaesst der Browser dabei die Seite und kommt angemeldet zurueck.
+ * Ohne Datenbank wird die Anmeldung nur nachgestellt.
+ */
+export function googleKnopf(ctx, { text = 'Mit Google anmelden', danach } = {}) {
+  const knopf = h('button', { class: 'knopf knopf-haupt knopf-breit', type: 'button', text });
+  knopf.addEventListener('click', async () => {
+    knopf.disabled = true;
+    const vorher = knopf.textContent;
+    knopf.textContent = 'Einen Moment';
+    try {
+      const r = await daten.anmeldenGoogle();
+      if (r?.weitergeleitet) return;
+      meldung('Angemeldet');
+      if (danach) danach(); else ctx.neuZeichnen();
+    } catch (e) {
+      meldung(e.message || 'Anmeldung hat nicht geklappt', 'fehler');
+      knopf.disabled = false;
+      knopf.textContent = vorher;
+    }
+  });
+  return knopf;
+}
+
+/**
+ * Block, der erklaert, warum ein Konto noetig ist, und den Weg dahin zeigt.
+ */
+export function anmeldeBlock(ctx, { titel, text, danach } = {}) {
+  return h('div', { class: 'block', style: 'gap:10px;max-width:420px' },
+    titel ? h('h2', { class: 't3', text: titel }) : null,
+    text ? h('p', { class: 'gedimmt', text }) : null,
+    googleKnopf(ctx, { danach }),
+    h('p', { class: 'klein gedimmt-2', text: mitDatenbank
+      ? 'Truckify sieht nur Name und E-Mail-Adresse des Kontos.'
+      : 'Ohne Datenbank wird die Anmeldung nur nachgestellt.' })
+  );
+}
 
 /**
  * Karte mit E-Mail-Feld. Schickt einen Anmeldelink und sagt danach,

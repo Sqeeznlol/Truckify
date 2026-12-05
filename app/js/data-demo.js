@@ -235,7 +235,9 @@ class DemoDaten {
   async start() {
     let nutzer = ablage.lies('nutzer');
     if (!nutzer || !nutzer.id) {
-      nutzer = { id: `gast-${zufallId(12)}`, rolle: 'kunde', truckId: null, email: null };
+      // Die Kennung gibt es von Anfang an, das Konto erst nach der
+      // Anmeldung. Ohne email ist niemand angemeldet und kann bestellen.
+      nutzer = { id: `gast-${zufallId(12)}`, rolle: 'kunde', truckId: null, email: null, name: null };
       ablage.schreib('nutzer', nutzer);
     }
     this.nutzer = nutzer;
@@ -288,20 +290,50 @@ class DemoDaten {
   meinTruckId() { return this.nutzer?.truckId || null; }
   async istAdmin() { return this.nutzer?.rolle === 'admin'; }
 
+  angemeldet() { return !!this.nutzer?.email; }
+  konto() {
+    if (!this.angemeldet()) return null;
+    return { email: this.nutzer.email, name: this.nutzer.name || null };
+  }
+
+  /**
+   * Ohne Datenbank gibt es kein echtes Google. Die Anmeldung wird hier
+   * nachgestellt, damit der Ablauf derselbe ist.
+   */
+  async anmeldenGoogle() {
+    this.nutzer = {
+      ...this.nutzer,
+      email: this.nutzer?.email || 'gast@beispiel.ch',
+      name: this.nutzer?.name || 'Gast'
+    };
+    ablage.schreib('nutzer', this.nutzer);
+    this.#melden('anmeldung', this.nutzer);
+    return { weitergeleitet: false };
+  }
+
   /** Demo-Anmeldung. In Phase 2: E-Mail-Link über Supabase. */
   async anmelden(rolle, truckId = null) {
     if (!['kunde', 'truck', 'admin'].includes(rolle)) throw fehler('ungueltig', 'Rolle unbekannt');
     if (rolle === 'truck' && !this.db.trucks.some((t) => t.id === truckId)) {
       throw fehler('nicht-gefunden', 'Truck nicht gefunden');
     }
-    this.nutzer = { ...this.nutzer, rolle, truckId: rolle === 'truck' ? truckId : null };
+    // Auch die Rollenwahl gilt als angemeldet, sonst koennte ein Truck in
+    // der Demo nichts bestellen und saehe seine eigenen Ansichten nicht.
+    const post = { kunde: 'gast', truck: 'truck', admin: 'betreiber' }[rolle];
+    this.nutzer = {
+      ...this.nutzer,
+      rolle,
+      truckId: rolle === 'truck' ? truckId : null,
+      email: `${post}@beispiel.ch`,
+      name: { kunde: 'Gast', truck: 'Truck', admin: 'Betreiber' }[rolle]
+    };
     ablage.schreib('nutzer', this.nutzer);
     this.#melden('anmeldung', this.nutzer);
     return this.nutzer;
   }
 
   async abmelden() {
-    this.nutzer = { ...this.nutzer, rolle: 'kunde', truckId: null };
+    this.nutzer = { ...this.nutzer, rolle: 'kunde', truckId: null, email: null, name: null };
     ablage.schreib('nutzer', this.nutzer);
     this.#melden('anmeldung', this.nutzer);
     return this.nutzer;
@@ -378,7 +410,9 @@ class DemoDaten {
    */
   async bestellen(entwurf) {
     const nutzerId = this.nutzerId();
-    if (!nutzerId) throw fehler('nicht-erlaubt', 'Nicht angemeldet');
+    // Bestellen geht nur mit Konto, genau wie public.hat_konto() in der
+    // Datenbank es verlangt.
+    if (!nutzerId || !this.angemeldet()) throw fehler('nicht-erlaubt', 'Nicht angemeldet');
 
     const truck = this.db.trucks.find((t) => t.id === entwurf?.truckId);
     if (!truck || truck.ausgeblendet || !truck.geprueft) throw fehler('nicht-gefunden', 'Truck nicht gefunden');
@@ -523,7 +557,7 @@ class DemoDaten {
   /** Ein Truck traegt sich selbst ein. Geprueft wird er spaeter. */
   async truckAnlegen({ name, kueche = '', beschreibung = '', telefon = '' }) {
     const nutzerId = this.nutzerId();
-    if (!nutzerId) throw fehler('nicht-erlaubt', 'Nicht angemeldet');
+    if (!nutzerId || !this.angemeldet()) throw fehler('nicht-erlaubt', 'Nicht angemeldet');
     if (this.db.trucks.some((t) => t.inhaber === nutzerId)) {
       throw fehler('grenze', 'Es gibt schon einen Truck zu diesem Zugang');
     }
@@ -706,6 +740,7 @@ class DemoDaten {
 
   async bewerten(truckId, sterne, text = '') {
     const id = this.nutzerId();
+    if (!id || !this.angemeldet()) throw fehler('nicht-erlaubt', 'Nicht angemeldet');
     const n = Math.round(Number(sterne));
     if (!(n >= 1 && n <= 5)) throw fehler('ungueltig', 'Sterne von 1 bis 5');
     const abgeholt = this.db.bestellungen.some(
@@ -723,6 +758,7 @@ class DemoDaten {
   }
 
   async melden(truckId, grund, text = '') {
+    if (!this.angemeldet()) throw fehler('nicht-erlaubt', 'Nicht angemeldet');
     const r = {
       id: `rep-${zufallId(8)}`, truckId, kundeId: this.nutzerId(),
       grund: begrenzen(grund, 60), text: begrenzen(text, 400), zeit: new Date().toISOString(), erledigt: false

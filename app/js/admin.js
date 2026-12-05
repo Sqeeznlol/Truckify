@@ -5,7 +5,7 @@ import {
   meldung, fenster, frage
 } from './core.js';
 import { daten, mitDatenbank, SPOT_ARTEN } from './data.js';
-import { emailAnmeldung } from './anmeldung.js';
+import { emailAnmeldung, googleKnopf } from './anmeldung.js';
 import { wahlKarte, miniKarte } from './map.js';
 import { konfig, impressumVollstaendig } from './konfig.js';
 import { platzZeilenLesen, plaetzeOrten } from './plaetze.js';
@@ -51,9 +51,14 @@ function anmeldeAnsicht(ctx) {
   );
 
   if (mitDatenbank) {
-    wurzel.append(emailAnmeldung(ctx, {
-      hinweis: 'Betreiber ist, wer in der Tabelle admins steht. Zum Anmelden die E-Mail-Adresse eingeben, es kommt ein Link.'
-    }));
+    wurzel.append(
+      h('div', { class: 'block', style: 'gap:10px;max-width:420px' },
+        h('p', { class: 'gedimmt', text: 'Betreiber ist, wer in der Tabelle admins steht. Mit dem Google-Konto anmelden.' }),
+        googleKnopf(ctx)
+      ),
+      h('div', { class: 'trenner' }),
+      emailAnmeldung(ctx, { hinweis: 'Oder einen Link per E-Mail bekommen.' })
+    );
   } else {
     wurzel.append(
       h('div', { class: 'feldkarte', style: 'padding:14px' },

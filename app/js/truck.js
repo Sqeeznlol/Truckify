@@ -5,7 +5,7 @@ import {
   leerZustand, reihe, meldung, fenster, frage, begrenzen, teilen, appUrl
 } from './core.js';
 import { daten, mitDatenbank, STATUS_TEXT, OFFENE_STATUS, SPOT_ARTEN } from './data.js';
-import { emailAnmeldung, truckFehltKarte } from './anmeldung.js';
+import { emailAnmeldung, truckFehltKarte, googleKnopf } from './anmeldung.js';
 import { miniKarte, wahlKarte } from './map.js';
 import { bildAufbereiten, vorschauWeg } from './foto.js';
 import { pushSchalter } from './push.js';
@@ -64,13 +64,20 @@ async function anmeldeAnsicht(ctx) {
 
   if (mitDatenbank) {
     // Angemeldet, aber ohne eigenen Truck: dann eintragen.
-    if (daten.nutzerId() && !daten.nutzer?.anonym) {
+    if (daten.angemeldet()) {
       wurzel.append(truckFehltKarte(ctx));
       return { art: 'breit', titel: 'Truck-Portal', zurueck: true, el: wurzel };
     }
-    wurzel.append(emailAnmeldung(ctx, {
-      hinweis: 'Zum Anmelden die E-Mail-Adresse eingeben. Es kommt ein Link, kein Passwort.'
-    }));
+    wurzel.append(
+      h('div', { class: 'block', style: 'gap:10px;max-width:420px' },
+        h('p', { class: 'gedimmt', text: 'Mit dem Google-Konto anmelden. Danach den Truck eintragen.' }),
+        googleKnopf(ctx)
+      ),
+      h('div', { class: 'trenner' }),
+      emailAnmeldung(ctx, {
+        hinweis: 'Oder einen Link per E-Mail bekommen, ohne Passwort.'
+      })
+    );
     return { art: 'breit', titel: 'Truck-Portal', zurueck: true, el: wurzel };
   }
 

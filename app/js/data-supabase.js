@@ -115,14 +115,9 @@ export class SupabaseDaten {
   /* --- Start und Anmeldung --- */
 
   async start() {
-    let { data: { session } } = await this.sb.auth.getSession();
-
-    // Kunden brauchen kein Konto. Jeder bekommt eine eigene Kennung.
-    if (!session) {
-      const { data, error } = await this.sb.auth.signInAnonymously();
-      if (error) throw ausDb(error);
-      session = data.session;
-    }
+    // Ansehen geht ohne Konto. Bestellen nicht: dafuer meldet man sich mit
+    // seinem Google-Konto an. Ohne Sitzung bleibt der Nutzer leer.
+    const { data: { session } } = await this.sb.auth.getSession();
 
     await this.#nutzerLesen(session);
 
@@ -157,6 +152,7 @@ export class SupabaseDaten {
       rolle: this.admin ? 'admin' : (this.meinTruck ? 'truck' : 'kunde'),
       truckId: this.meinTruck,
       email: u.email || null,
+      name: u.user_metadata?.full_name || u.user_metadata?.name || null,
       anonym: !u.email
     };
   }
@@ -185,6 +181,26 @@ export class SupabaseDaten {
   meinTruckId() { return this.meinTruck; }
   async istAdmin() { return this.admin; }
 
+  /** Angemeldet heisst: ein echtes Konto, kein anonymer Zugang. */
+  angemeldet() { return !!this.nutzer && !this.nutzer.anonym; }
+  konto() {
+    if (!this.angemeldet()) return null;
+    return { email: this.nutzer.email, name: this.nutzer.name || null };
+  }
+
+  /**
+   * Anmeldung mit dem Google-Konto. Der Browser verlaesst dabei die Seite
+   * und kommt mit der fertigen Sitzung zurueck.
+   */
+  async anmeldenGoogle() {
+    const { error } = await this.sb.auth.signInWithOAuth({
+      provider: 'google',
+      options: { redirectTo: location.origin + location.pathname + location.hash }
+    });
+    if (error) throw ausDb(error);
+    return { weitergeleitet: true };
+  }
+
   /**
    * Trucks und Betreiber melden sich mit einem Link per E-Mail an. Die
    * Demo-Anmeldung mit Rollenwahl gibt es hier nicht.
@@ -205,10 +221,7 @@ export class SupabaseDaten {
   async abmelden() {
     const { error } = await this.sb.auth.signOut();
     if (error) throw ausDb(error);
-    // Ohne Zugang kann niemand bestellen, deshalb gleich wieder anonym.
-    const { data, error: e2 } = await this.sb.auth.signInAnonymously();
-    if (e2) throw ausDb(e2);
-    await this.#nutzerLesen(data.session);
+    await this.#nutzerLesen(null);
     this.#melden('anmeldung', this.nutzer);
   }
 

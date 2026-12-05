@@ -30,7 +30,24 @@ test.describe('Regeln der Datenschicht', () => {
       const { daten } = await import('./js/data.js');
       await daten.zuruecksetzen();
       await daten.abmelden();
+      // Bestellen und bewerten geht nur mit Konto. Die Regeln darunter
+      // werden mit angemeldetem Konto geprueft.
+      await daten.anmeldenGoogle();
     });
+  });
+
+  test('Bestellen ohne Konto scheitert', async ({ page }) => {
+    const e = await pruefe(page, `
+      const eintraege = await daten.entdecken(heute);
+      const p = eintraege.find((x) => x.offen && x.truck.vorbestellung && x.menuVorschau.length);
+      const posten = (await daten.tagesmenu(p.truck.id, heute))[0];
+      const zeit = new Date(); zeit.setMinutes(zeit.getMinutes() + 20);
+      await daten.abmelden();
+      return await daten.bestellen({ truckId: p.truck.id, posten: [{ menuPostenId: posten.id, menge: 1 }],
+        abholzeit: zeit.toISOString(), vorname: 'Testine' });
+    `);
+    expect(e.ok).toBe(false);
+    expect(e.code).toBe('nicht-erlaubt');
   });
 
   test('Fremden Truck ändern scheitert', async ({ page }) => {
