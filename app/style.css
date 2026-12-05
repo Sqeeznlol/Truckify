@@ -154,13 +154,17 @@ img { display: block; max-width: 100%; }
   max-width: 340px; padding: 16px 20px;
   border-radius: var(--r); background: var(--flaeche);
   box-shadow: inset 0 0 0 1px var(--linie), var(--schatten-s);
-  text-align: center; pointer-events: none;
+  text-align: center;
 }
 .karte-hinweis p { margin: 0; color: var(--fg); font-weight: 600; }
 .karte-hinweis p + p {
   margin-top: 4px;
   font-size: var(--klein); line-height: 1.4; font-weight: 400; color: var(--fg-2);
 }
+.karte-hinweis .knopf { margin-top: 12px; min-height: 38px; padding: 0 16px; }
+/* Auf dem Handy deckt das Blatt die untere Haelfte der Karte zu. Mittig
+   waere der Hinweis halb verdeckt und sein Knopf unerreichbar. */
+body[data-art='handy'] .karte-hinweis { top: 24%; }
 
 #seite {
   position: relative; z-index: 2;

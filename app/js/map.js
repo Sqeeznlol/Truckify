@@ -30,18 +30,32 @@ function mlVorhanden() {
  * Das passiert ohne Netz und ueberall dort, wo fremde Adressen gesperrt
  * sind. Ohne Hinweis bliebe nur eine leere Flaeche stehen.
  */
-function hinweisWennLeer(halter, karte, sekunden = 7) {
+function hinweisWennLeer(halter, karte, stil, sekunden = 7) {
   let hinweis = null;
+  let uhr = null;
   const weg = () => { if (hinweis) { hinweis.remove(); hinweis = null; } };
+
   const zeigen = () => {
     if (hinweis || !karte || (karte.loaded && karte.loaded())) return;
+    // Zwei verschiedene Gruende, zwei verschiedene Saetze. "Keine
+    // Verbindung" zu behaupten, waehrend die Verbindung steht, verwirrt.
+    const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
+    const nochmals = h('button', { class: 'knopf knopf-rand klein', type: 'button', text: 'Nochmals versuchen' });
+    nochmals.addEventListener('click', () => {
+      weg();
+      try { karte.setStyle(stil); } catch { /* der naechste Versuch zeigt den Hinweis wieder */ }
+      starten();
+    });
     hinweis = h('div', { class: 'karte-hinweis' },
-      h('p', { text: 'Karte nicht geladen' }),
-      h('p', { text: 'Sie braucht eine Internet-Verbindung.' })
+      h('p', { text: offline ? 'Keine Verbindung' : 'Karte nicht geladen' }),
+      h('p', { text: 'Die Liste der Trucks steht trotzdem bereit.' }),
+      nochmals
     );
     halter.append(hinweis);
   };
-  const uhr = setTimeout(zeigen, sekunden * 1000);
+
+  const starten = () => { clearTimeout(uhr); uhr = setTimeout(zeigen, sekunden * 1000); };
+  starten();
   karte.on('load', () => { clearTimeout(uhr); weg(); });
   karte.on('styledata', () => { clearTimeout(uhr); weg(); });
 }
@@ -110,7 +124,7 @@ export class Hauptkarte {
       }
     });
     fehlerStillLegen(this.karte);
-    hinweisWennLeer(this.halter, this.karte);
+    hinweisWennLeer(this.halter, this.karte, STIL[thema] || STIL.hell);
     return this.karte;
   }
 
@@ -328,7 +342,14 @@ export function miniKarte(halter, { lat, lon, thema = 'hell', zoom = 14.5, foto 
     attributionControl: false
   });
   fehlerStillLegen(karte);
+  // Kommt die Karte nicht, bleibt sonst eine leere graue Flaeche stehen.
+  // Adresse und Route-Knopf darunter genuegen, also faellt sie weg.
+  const uhr = setTimeout(() => {
+    if (!karte.loaded || !karte.loaded()) { try { karte.remove(); } catch { /* egal */ } halter.remove(); }
+  }, 7000);
+  karte.on('styledata', () => clearTimeout(uhr));
   karte.on('load', () => {
+    clearTimeout(uhr);
     const pin = h('div', { class: 'marker-pin' },
       foto ? h('img', { src: foto, alt: '' }) : h('div', { class: 'marker-pin-leer' })
     );

@@ -160,3 +160,17 @@ dem Google-Konto. Ansehen bleibt offen, ohne Anmeldung.
 Erfolgskriterium: Ohne Konto kommt man bis zum Warenkorb und sieht das Total,
 aber nicht weiter. Nach der Anmeldung geht es ohne Umweg weiter, der Korb ist
 noch da. Ein Bestellversuch ohne Konto scheitert auch an der Datenschicht.
+
+## Erkenntnis: wenn die Karte nicht kommt (V16)
+
+Im Artefakt sperrt der Rahmen fremde Adressen, darum laedt OpenFreeMap dort
+nie. Auf der eigenen Adresse bei Cloudflare Pages laedt sie. Der Zustand muss
+aber trotzdem gut aussehen, denn er tritt auch im Zug ohne Empfang auf.
+
+- Der Hinweis auf der grossen Karte sagt jetzt "Keine Verbindung" nur dann,
+  wenn wirklich keine da ist, sonst "Karte nicht geladen", dazu ein Satz, dass
+  die Liste trotzdem bereitsteht, und ein Knopf "Nochmals versuchen".
+- Auf dem Handy sass der Hinweis mittig und damit halb unter dem Blatt, der
+  Knopf war unerreichbar. Er steht jetzt bei 24 Prozent Hoehe.
+- Die kleine Karte auf der Truckseite und im Portal verschwindet, statt als
+  leere graue Flaeche stehen zu bleiben. Adresse und Route-Knopf genuegen.
