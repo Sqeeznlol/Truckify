@@ -203,6 +203,19 @@ test.describe('Kundenablauf', () => {
     await expect(page).toHaveURL(/#\/profil$/);
   });
 
+  test('Ein unbekannter Truck meldet das einmal, nicht zweimal', async ({ page }) => {
+    await startseite(page);
+    await page.goto('/index.html#/truck/gibtsnicht');
+    await expect(page.getByText('Truck nicht gefunden')).toHaveCount(1);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
+  });
+
+  test('Die Filterreihe zeigt an, dass seitwaerts mehr steht', async ({ page }) => {
+    await startseite(page);
+    const chips = page.locator('.chips');
+    await expect(chips).toHaveAttribute('data-rand', /rechts|beide/);
+  });
+
   test('Rechtliche Seiten sind erreichbar', async ({ page }) => {
     await startseite(page);
     await page.goto('/index.html#/impressum');

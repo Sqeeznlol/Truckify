@@ -549,13 +549,13 @@ function linkBlock(truck) {
     h('div', { class: 'feldkarte', style: 'padding:12px 14px' },
       h('div', { class: 'klein', style: 'word-break:break-all', text: url })
     ),
-    h('div', { style: 'display:flex;gap:8px' },
+    h('div', { class: 'knopf-paar' },
       h('button', {
-        class: 'knopf knopf-rand', type: 'button', style: 'flex:1 1 0',
+        class: 'knopf knopf-rand', type: 'button',
         onclick: () => teilen({ titel: truck.name, text: `${truck.name} auf Truckify`, url })
       }, 'Teilen'),
       h('button', {
-        class: 'knopf knopf-rand', type: 'button', style: 'flex:1 1 0',
+        class: 'knopf knopf-rand', type: 'button',
         onclick: async () => {
           try { await navigator.clipboard.writeText(url); meldung('Link kopiert'); }
           catch { meldung('Kopieren hat nicht geklappt', 'fehler'); }

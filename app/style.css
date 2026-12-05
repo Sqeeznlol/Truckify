@@ -193,6 +193,7 @@ img { display: block; max-width: 100%; }
   border: 0; border-radius: var(--r);
   background: var(--bg-3); color: var(--fg);
   font-size: var(--t4); font-weight: 580; letter-spacing: -0.01em;
+  white-space: nowrap;
   cursor: pointer; user-select: none;
   transition: background 0.14s ease, opacity 0.14s ease, transform 0.1s ease;
 }
@@ -212,6 +213,11 @@ img { display: block; max-width: 100%; }
 .knopf-rot:hover { background: var(--rot-weich); opacity: 0.8; }
 
 .knopf-breit { width: 100%; }
+/* Zwei gleich breite Knoepfe nebeneinander. Wird es zu eng, rutscht der
+   zweite auf eine eigene Zeile, statt dass die Beschriftung umbricht. */
+.knopf-paar { display: flex; gap: 8px; flex-wrap: wrap; }
+.knopf-paar > * { flex: 1 1 150px; }
+
 .knopf-s { min-height: 36px; padding: 0 14px; font-size: var(--klein); font-weight: 580; border-radius: var(--r-s); }
 
 .knopf-rund {
@@ -259,12 +265,26 @@ select.feld { appearance: none; padding-right: 36px; cursor: pointer; }
 .such-zeile .feld::-webkit-search-cancel-button { appearance: none; }
 
 /* Waagrechte Reihe von Filtern. Faellt auf dem Handy unter den Finger,
-   darum scrollt sie seitwaerts statt umzubrechen. */
+   darum scrollt sie seitwaerts statt umzubrechen. Sie reicht bis an den Rand
+   des Fensters: dort sieht ein angeschnittener Filter nach "weiter wischen"
+   aus, mitten in der Flaeche dagegen nach abgeschnitten. */
 .chips {
   display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none;
-  padding: 2px 0;
+  margin: 0 calc(var(--pad) * -1);
+  padding: 2px var(--pad);
+  scroll-padding: 0 var(--pad);
 }
 .chips::-webkit-scrollbar { display: none; }
+.chips[data-rand='rechts'] {
+  mask-image: linear-gradient(90deg, #000 calc(100% - 48px), transparent);
+}
+.chips[data-rand='links'] {
+  mask-image: linear-gradient(90deg, transparent, #000 48px);
+}
+.chips[data-rand='beide'] {
+  mask-image: linear-gradient(90deg, transparent, #000 48px,
+    #000 calc(100% - 48px), transparent);
+}
 .chip {
   flex: 0 0 auto; min-height: 40px; padding: 0 15px;
   border: 0; border-radius: 999px; cursor: pointer;

@@ -122,3 +122,18 @@ Geprüft am 05.12.2026: 104 Tests laufen durch. Suche, Filter, Merken und der Li
 - 04.12.2026: Platzvergabe erzwingt die Datenbank (ein Truck pro Platz und Tag), nicht mehr der Browser.
 - 04.12.2026: Kundendaten liegen in Phase 1 im `localStorage` unter `truckify.`. In Phase 2 ersetzt Supabase nur `app/js/data.js`.
 - 04.12.2026: `app/js/data.js` rechnet Preis, Total und Abholnummer selbst und ignoriert Beträge vom Aufrufer, damit Phase 2 dieselbe Schnittstelle in Datenbank-Funktionen abbilden kann.
+
+## Erkenntnis: abgeschnittene Kanten (V14)
+
+Die Filterreihe scrollt seitwaerts. Sie endete mitten in der Flaeche, der letzte
+Filter war halb da und sah nach einem Fehler aus. Jetzt reicht sie bis an den
+Rand und bekommt dort einen weichen Rand, sobald links oder rechts noch etwas
+steht (`data-rand` auf `.chips`).
+
+Die Fehlerseite eines unbekannten Trucks zeigte den gleichen Satz zweimal, in
+der Kopfzeile und gross in der Mitte. Der Kopf traegt jetzt nur den Pfeil.
+
+Geprueft mit zwei Messskripten ueber alle vierzehn Adressen, 390 px und 1440 px:
+kein Element ragt aus dem Fenster, kein Text wird unbeabsichtigt gekappt, und
+am Ende jeder Liste steht der letzte Eintrag frei ueber der Leiste. Die einzige
+gewollte Ellipse ist die Gerichtzeile in der Truckliste.

@@ -10,7 +10,7 @@ export const konfig = {
   domain: 'truckify.ch',
 
   /** Fassung, steht im Profil ganz unten. Bei jeder Runde hochzaehlen. */
-  version: 'V13',
+  version: 'V14',
 
   /**
    * Beispiel-Trucks und Beispiel-Plätze beim ersten Öffnen anlegen.

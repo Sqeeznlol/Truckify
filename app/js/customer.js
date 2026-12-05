@@ -144,7 +144,17 @@ export async function ansichtEntdecken(ctx) {
         filter.kueche = filter.kueche === k ? '' : k; chipsZeichnen(); zeichneListe();
       }))
     );
+    randSetzen();
   };
+
+  // Weicher Rand dort, wo seitwaerts noch Filter stehen. Ohne ihn sieht ein
+  // angeschnittener Filter am Rand nach einem Fehler aus statt nach "weiter".
+  const randSetzen = () => {
+    const links = chips.scrollLeft > 2;
+    const rechts = chips.scrollLeft + chips.clientWidth < chips.scrollWidth - 2;
+    chips.dataset.rand = links && rechts ? 'beide' : links ? 'links' : rechts ? 'rechts' : 'nein';
+  };
+  chips.addEventListener('scroll', randSetzen, { passive: true });
 
   const abschnitt = (titel, text) => h('div', { class: 'block', style: 'gap:4px;margin:20px 0 10px' },
     h('h2', { class: 't3', text: titel }),
@@ -204,6 +214,7 @@ export async function ansichtEntdecken(ctx) {
     wurzel.append(h('div', { class: 'such-zeile' }, h('span', { class: 'such-bild' }, zeichen('suchen', 17)), feld));
     wurzel.append(chips);
     chipsZeichnen();
+    requestAnimationFrame(randSetzen);
   }
   wurzel.append(listeHalter);
   zeichneListe();
@@ -221,7 +232,7 @@ export async function ansichtEntdecken(ctx) {
 /** Merken und Teilen auf der Truck-Seite. */
 function truckKnoepfe(truck) {
   const url = appUrl(`truck/${truck.id}`);
-  const merken = h('button', { class: 'knopf knopf-rand', type: 'button', style: 'flex:1 1 0' });
+  const merken = h('button', { class: 'knopf knopf-rand', type: 'button' });
   const zeichneMerken = () => {
     const an = merk.hat(truck.id);
     merken.replaceChildren(document.createTextNode(an ? 'Gemerkt' : 'Merken'));
@@ -235,10 +246,10 @@ function truckKnoepfe(truck) {
   });
   zeichneMerken();
 
-  return h('div', { style: 'display:flex;gap:8px;margin-top:4px' },
+  return h('div', { class: 'knopf-paar', style: 'margin-top:4px' },
     merken,
     h('button', {
-      class: 'knopf knopf-rand', type: 'button', style: 'flex:1 1 0',
+      class: 'knopf knopf-rand', type: 'button',
       onclick: () => teilen({
         titel: truck.name,
         text: `${truck.name} auf Truckify`,
@@ -1181,10 +1192,11 @@ export async function ansichtProfil(ctx) {
     mitDatenbank
       ? h('p', { class: 'klein gedimmt-2', style: 'margin-top:8px',
                  text: `Truckify ${konfig.version} · Daten in Supabase, Region Zürich.` })
-      : h('p', { class: 'klein gedimmt-2', style: 'margin-top:8px' },
-          `Truckify ${konfig.version} · Beispiel-Daten, noch ohne Datenbank. `,
+      : h('div', { class: 'block', style: 'gap:2px;margin-top:8px;align-items:flex-start' },
+          h('p', { class: 'klein gedimmt-2', style: 'margin:0',
+                   text: `Truckify ${konfig.version} · Beispiel-Daten, noch ohne Datenbank.` }),
           h('button', {
-            class: 'knopf-text klein', type: 'button', style: 'min-height:0',
+            class: 'knopf-text klein', type: 'button',
             onclick: async () => {
               if (!(await frage({ titel: 'Zurücksetzen?', text: 'Beispiel-Daten und eigene Bestellungen gehen verloren.', jaText: 'Zurücksetzen', gefaehrlich: true }))) return;
               korb.leeren();
@@ -1252,9 +1264,13 @@ export function ansichtDatenschutz(ctx) {
 /* ---------- Fehler ---------- */
 
 export function fehlerAnsicht(ctx, titel, text) {
+  // Der Kopf traegt nur den Pfeil. Stuende die Meldung auch dort, saehe man
+  // den gleichen Satz zweimal untereinander.
   return {
-    art: 'seite', titel, zurueck: true,
-    el: leerZustand(titel, text,
+    art: 'seite', titel: '', zurueck: true,
+    el: h('div', { class: 'leer' },
+      h('h1', { class: 't3', text: titel }),
+      text ? h('p', { text }) : null,
       h('button', { class: 'knopf knopf-haupt', type: 'button', onclick: () => ctx.router.geh('') }, 'Zur Übersicht'))
   };
 }

@@ -88,13 +88,13 @@ async function tabPlaetze(ctx, rumpf) {
 
   // Die beiden Knoepfe stehen oben. Unten waeren sie bei zwanzig Plaetzen
   // nur noch mit Scrollen erreichbar.
-  rumpf.append(h('div', { style: 'display:flex;gap:8px' },
+  rumpf.append(h('div', { class: 'knopf-paar' },
     h('button', {
-      class: 'knopf knopf-rand', type: 'button', style: 'flex:1 1 0',
+      class: 'knopf knopf-rand', type: 'button',
       onclick: () => platzFenster(ctx, null)
     }, zeichen('plus'), 'Platz anlegen'),
     h('button', {
-      class: 'knopf knopf-rand', type: 'button', style: 'flex:1 1 0',
+      class: 'knopf knopf-rand', type: 'button',
       onclick: () => importFenster(ctx)
     }, 'Liste einlesen')
   ));
