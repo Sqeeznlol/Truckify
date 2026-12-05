@@ -27,6 +27,68 @@ function naehe(a, b) {
 }
 
 /**
+ * Der dunkle Stil von OpenFreeMap ist fast schwarz in schwarz: Wasser
+ * rgb(27,27,29) neben Land rgb(12,12,12), Ortsnamen in Grau 101. Auf dem
+ * Handy sieht man davon nichts. Darum werden die Farben hier auf das
+ * Design der App gezogen, mit denselben Toenen wie die Ersatzkarte:
+ * ruhiges Dunkelgrau fuer Land, ein echtes Blau fuer Wasser, Strassen,
+ * die man als Strassen erkennt, und lesbare Namen.
+ */
+const DUNKEL_TOENE = {
+  background: ['background-color', '#131316'],
+  water: ['fill-color', '#1c3645'],
+  waterway: ['line-color', '#274457'],
+  water_name: ['text-color', '#7aa8c2'],
+  landcover_wood: ['fill-color', '#191c1a'],
+  landuse_park: ['fill-color', '#191c1a'],
+  landuse_residential: ['fill-color', '#17171a'],
+  building: ['fill-color', '#1d1d21'],
+  highway_path: ['line-color', '#232329'],
+  highway_minor: ['line-color', '#2a2a30'],
+  highway_major_inner: ['line-color', '#3a3a42'],
+  highway_major_subtle: ['line-color', '#2e2e35'],
+  highway_major_casing: ['line-color', '#17171b'],
+  highway_motorway_inner: ['line-color', '#47474f'],
+  highway_motorway_subtle: ['line-color', '#33333a'],
+  highway_motorway_casing: ['line-color', '#17171b'],
+  railway: ['line-color', '#2f2f36'],
+  railway_minor: ['line-color', '#2a2a30'],
+  railway_transit: ['line-color', '#2a2a30'],
+  boundary_state: ['line-color', '#45454f'],
+  'boundary_country_z0-4': ['line-color', '#5f5f69'],
+  'boundary_country_z5-': ['line-color', '#5f5f69'],
+  highway_name_other: ['text-color', '#86868f'],
+  highway_name_motorway: ['text-color', '#86868f']
+};
+
+/** Ortsnamen im dunklen Stil: hell genug zum Lesen, mit dunklem Saum. */
+const DUNKEL_NAMEN = ['place_other', 'place_suburb', 'place_village', 'place_town',
+  'place_city', 'place_city_large', 'place_state', 'place_country_other',
+  'place_country_minor', 'place_country_major'];
+
+function toenen(karte, thema) {
+  if (thema !== 'dunkel') return;
+  const setze = (id, eigenschaft, wert) => {
+    try { karte.setPaintProperty(id, eigenschaft, wert); } catch { /* Ebene fehlt */ }
+  };
+  for (const [id, [eigenschaft, wert]] of Object.entries(DUNKEL_TOENE)) setze(id, eigenschaft, wert);
+  for (const id of ['water_name', ...DUNKEL_NAMEN]) {
+    setze(id, 'text-halo-color', 'rgba(10,10,12,0.9)');
+    setze(id, 'text-halo-width', 1.4);
+  }
+  for (const id of DUNKEL_NAMEN) setze(id, 'text-color', '#e4e4e9');
+  // Der dunkle Stil schreibt Ortsnamen in Grossbuchstaben, der helle nicht.
+  // Zwei Schreibweisen fuer dieselbe Karte, also hier wie dort gemischt.
+  for (const id of ['water_name', ...DUNKEL_NAMEN]) {
+    try { karte.setLayoutProperty(id, 'text-transform', 'none'); } catch { /* Ebene fehlt */ }
+  }
+  // Grosse Staedte stehen ueber den kleinen, auch im Dunkeln.
+  setze('place_other', 'text-color', '#9a9aa3');
+  setze('place_suburb', 'text-color', '#9a9aa3');
+  setze('place_village', 'text-color', '#c2c2ca');
+}
+
+/**
  * Die Kacheln bringen jeden Namen in mehreren Sprachen. Ohne Zutun zeigt
  * der Stil die englische Fassung: "Switzerland" statt "Schweiz". Fuer eine
  * Schweizer App ist das falsch, darum zuerst Deutsch, dann der Name vor Ort.
@@ -78,6 +140,7 @@ export class Hauptkarte {
     this.ichMarker = null;
     this.ortWaehlen = false;
     this.karte = null;
+    this.thema = 'hell';
     this.bereit = false;
     // Solange niemand geschoben oder gezoomt hat, darf die App den
     // Ausschnitt setzen. Danach nie mehr: der Benutzer hat das Sagen.
@@ -86,6 +149,7 @@ export class Hauptkarte {
   }
 
   starten(thema) {
+    this.thema = thema;
     if (!mlVorhanden()) {
       this.halter.append(
         h('div', { class: 'leer' },
@@ -115,6 +179,7 @@ export class Hauptkarte {
     this.karte.on('load', () => {
       this.bereit = true;
       deutschBeschriften(this.karte);
+      toenen(this.karte, this.thema);
       this.#startAusschnitt();
       this.zeichnen();
       this.#nachholen();
@@ -263,9 +328,15 @@ export class Hauptkarte {
   themaSetzen(thema) {
     if (this.ersatz) return;
     if (!this.karte) return;
+    this.thema = thema;
     this.bereit = false;
     this.karte.setStyle(STIL[thema] || STIL.hell);
-    this.karte.once('styledata', () => { this.bereit = true; this.zeichnen(); });
+    this.karte.once('styledata', () => {
+      this.bereit = true;
+      deutschBeschriften(this.karte);
+      toenen(this.karte, thema);
+      this.zeichnen();
+    });
   }
 
   /** punkte: [{ id, lat, lon, name, foto, offen }] */

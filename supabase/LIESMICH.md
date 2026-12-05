@@ -2,9 +2,13 @@
 
 Schema, Zugriffsregeln und Funktionen von Truckify als SQL.
 
-## Reihenfolge
+## Der kurze Weg
 
-Im Supabase-Dashboard unter **SQL Editor** nacheinander ausführen:
+Im Supabase-Dashboard unter **SQL Editor** den Inhalt von
+`00_alles.sql` einfügen und ausführen. Das ist alles in einer Datei und
+lässt sich mehrfach ausführen, ohne Schaden anzurichten.
+
+Wer es einzeln will, nimmt dieselben Dateien in dieser Reihenfolge:
 
 1. `01_schema.sql` - Tabellen, Typen, Grenzen, Live-Updates
 2. `02_rls.sql` - Zugriffsregeln für jede Tabelle
@@ -12,8 +16,6 @@ Im Supabase-Dashboard unter **SQL Editor** nacheinander ausführen:
 4. `04_storage.sql` - Eimer `truck-fotos` mit einem Ordner pro Truck
 5. `05_push.sql` - Push-Meldungen (Phase 4, optional)
 6. `06_turnstile.sql` - Schutz vor Missbrauch (Phase 4, optional)
-
-Jede Datei lässt sich mehrfach ausführen, ohne Schaden anzurichten.
 
 Danach `90_regeltests.sql` ausführen. Es legt Testdaten mit Fantasienamen
 an, prüft 26 Regeln und räumt wieder auf. Am Ende steht die Zeile
@@ -28,9 +30,33 @@ Die eigene E-Mail als Betreiber eintragen:
 insert into public.admins (email) values ('deine@adresse.ch');
 ```
 
-Unter **Authentication** und **Providers** zwei Dinge einschalten:
-- **Anonymous sign-ins**, damit Kunden ohne Konto bestellen können
-- **Email** mit Magic Link, für Trucks und den Betreiber
+## Anmeldung
+
+Unter **Authentication**, **Providers**:
+
+- **Google** einschalten. Client-ID und Secret kommen aus der Google
+  Cloud Console (OAuth-Client, Typ Web). Als autorisierte Weiterleitung
+  trägt man dort die Adresse ein, die Supabase im Google-Feld anzeigt
+  (`https://<projekt>.supabase.co/auth/v1/callback`).
+- **Anonymous sign-ins** ausgeschaltet lassen. Die Datenbank weist
+  anonyme Konten ohnehin ab (`public.hat_konto()`), eingeschaltet
+  entstünden nur Konten, die nichts dürfen.
+- **Email** mit Magic Link darf an bleiben, als zweiter Weg für Trucks
+  und den Betreiber.
+
+Unter **Authentication**, **URL Configuration** die Adresse der App als
+**Site URL** eintragen und unter **Redirect URLs** ergänzen, sonst kommt
+der Browser nach der Google-Anmeldung nicht zurück.
+
+## Die App mit der Datenbank verbinden
+
+In `app/js/konfig.js` unter `supabase` die **Project URL** und den
+**anon public** Schlüssel eintragen (Dashboard, **Settings**, **API**).
+Beide sind öffentlich und stehen ohnehin im Browser. Sobald sie da sind,
+läuft die App gegen die Datenbank statt gegen die Demo.
+
+Der Schlüssel **service_role** gehört nie in diese Datei, nie ins Repo
+und nie in einen Chat.
 
 ## Push-Meldungen einrichten (Phase 4, optional)
 

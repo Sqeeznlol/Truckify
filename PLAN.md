@@ -341,3 +341,39 @@ neuen Startausschnitt und wurden umgeschrieben.
 - Trucks haben keine Fotos, bis sie selbst eines hochladen. Das ist
   richtig so, macht die Liste aber karg. Das Portal sollte beim ersten
   Einrichten deutlicher nach einem Foto fragen.
+
+### Dunkle Karte (V19)
+
+Julian: ist die Karte so dunkel schoen? Nein, war sie nicht. Der dunkle
+Stil von OpenFreeMap ist schwarz in schwarz: Wasser rgb(27,27,29) neben
+Land rgb(12,12,12), Ortsnamen in Grau 101, alles in Grossbuchstaben.
+Seen waren nicht zu sehen, Strassen kaum.
+
+- [x] Die Farben werden nach dem Laden auf das Design gezogen, mit
+      denselben Toenen wie die Ersatzkarte: Land #131316, Wasser #1c3645,
+      Fluesse #274457, Strassen von #2a2a30 bis #47474f, Grenzen #45454f
+      und #5f5f69, Ortsnamen #e4e4e9 mit dunklem Saum.
+- [x] Ortsnamen und Seenamen stehen auch im Dunkeln gemischt statt in
+      Grossbuchstaben, wie im hellen Stil.
+- [x] Dasselbe beim Umschalten von hell auf dunkel, nicht nur beim Start.
+
+Der helle Stil (positron) bleibt unveraendert, er war schon gut.
+
+### Supabase, bereit zum Anschliessen
+
+`supabase/LIESMICH.md` stand noch auf dem alten Stand und haette zu einer
+falschen Einrichtung gefuehrt: es verlangte **Anonymous sign-ins**,
+obwohl die Datenbank anonyme Konten mit `public.hat_konto()` abweist.
+
+- [x] Korrigiert: Google einschalten, Anonymous aus, E-Mail-Link als
+      zweiter Weg, Site URL und Redirect URLs setzen.
+- [x] Der kurze Weg steht jetzt zuoberst: `00_alles.sql` einmal
+      ausfuehren, dann `90_regeltests.sql` (26 Regeln).
+- [x] Wo Project URL und anon-Schluessel hingehoeren, und dass
+      service_role nirgends hin gehoert.
+
+Offen, und nur von Julian zu machen: SQL ausfuehren, Google-Provider
+einrichten, eigene E-Mail in `admins`, die beiden oeffentlichen Werte in
+`app/js/konfig.js`. Danach laufen die Regeltests gegen die echte
+Datenbank, und der Bestellweg wird zum ersten Mal mit echtem Konto
+geprueft.
