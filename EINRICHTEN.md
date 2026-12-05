@@ -43,7 +43,7 @@ Danach läuft die App gegen die Datenbank statt gegen Beispiel-Daten.
 
 | Feld | Wert |
 | --- | --- |
-| Production branch | `claude/fervent-pasteur-tfdoyw` |
+| Production branch | `main` |
 | Framework preset | `None` |
 | Build command | leer lassen |
 | Build output directory | `app` |
@@ -51,7 +51,7 @@ Danach läuft die App gegen die Datenbank statt gegen Beispiel-Daten.
 
 Es gibt keinen Build-Schritt. Cloudflare nimmt den Ordner `app` so, wie er im Repo liegt.
 
-Im Repo gibt es bisher nur den Arbeits-Branch. Sobald du ihn auf GitHub nach `main` übernommen hast, stellst du den Production branch in Cloudflare unter **Settings** und **Builds & deployments** auf `main` um.
+`main` ist der Stand, der online geht. Gearbeitet wird weiter auf `claude/fervent-pasteur-tfdoyw`, und was fertig ist, kommt nach `main`. Cloudflare veröffentlicht nur, was auf `main` liegt.
 
 4. **Save and Deploy**. Nach ein bis zwei Minuten läuft die App unter `truckify-xyz.pages.dev`.
 

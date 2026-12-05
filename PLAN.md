@@ -96,7 +96,7 @@ Geprüft am 05.12.2026: 92 Tests laufen durch, die Regeltests der Datenbank best
 - 05.12.2026: `data.js` lädt die Datenschicht mit `await` auf oberster Ebene. Dadurch läuft `boot.js` erst nach dem `load`-Ereignis, ein `addEventListener('load', ...)` feuert nie mehr. Der Service Worker meldet sich jetzt sofort an, wenn das Laden schon fertig ist.
 - 05.12.2026: Beide Datenschichten stehen in der Schale des Service Workers, sonst startet die App ohne Netz nicht.
 - 05.12.2026: Netzfehler melden die Browser auf Englisch («Failed to fetch»). Die Datenschicht fängt das ab und zeigt einen deutschen Satz. Startet die Datenbank gar nicht, zeigt die App eine Seite mit «Nochmal versuchen» statt einer weissen Fläche.
-- 05.12.2026: Das Repo hat bisher keinen `main`. Cloudflare Pages muss zuerst auf den Arbeits-Branch zeigen, bis Julian ihn nach `main` übernimmt.
+- 05.12.2026: `main` ist angelegt und zeigt auf denselben Stand wie der Arbeits-Branch. Cloudflare Pages veröffentlicht `main`. Gearbeitet wird weiter auf `claude/fervent-pasteur-tfdoyw`.
 
 ## Entscheide
 
