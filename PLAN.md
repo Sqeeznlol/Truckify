@@ -1,6 +1,6 @@
 # Plan Truckify
 
-Stand 04.12.2026: Phase 0 und Phase 1 erledigt. V10 läuft lokal mit echter Strassenkarte und Beispieldaten im Browser. Nächster Schritt: Phase 2 (braucht ein Supabase-Projekt von Julian).
+Stand 05.12.2026: Phase 0 und Phase 1 erledigt. Phase 3 ist vorbereitet, soweit es ohne Konten geht. Julian hat am 05.12.2026 das Supabase-Projekt angelegt (udnhdfkppdoqipdiapui, Region prüfen). Nächster Schritt: Phase 2.
 
 Regel: Immer nur der nächste offene Schritt. Nach jedem Schritt prüfen, abhaken, hier nachführen.
 
@@ -42,11 +42,12 @@ Erfolg: Zwei Browser, ein Kunde und ein Truck. Die Bestellung erscheint beim Tru
 
 ## Phase 3: Online stellen (V12)
 
-- [ ] Cloudflare Pages mit dem GitHub-Repo verbinden, Ausgabeordner `app`.
-- [ ] Domain `truckify.ch` verbinden (war am 01.12.2026 frei, vorher sichern).
-- [ ] Installierbar auf iPhone und Android prüfen.
-- [ ] Impressum und Datenschutz mit echten Angaben, danach rechtlich prüfen lassen.
-- [ ] Beispiel-Daten ausschaltbar, Admin-E-Mail eintragen.
+- [ ] Cloudflare Pages mit dem GitHub-Repo verbinden, Ausgabeordner `app`. Vorbereitet: `app/_headers`, `app/_redirects` und die Anleitung in `EINRICHTEN.md`. Julian macht den Rest.
+- [ ] Domain `truckify.ch` verbinden (war am 01.12.2026 frei, vorher sichern). Julian.
+- [x] Installierbar prüfen: Manifest, Symbole, Service Worker und Start ohne Netz sind durch `tests/pwa.spec.js` geprüft. Auf echtem iPhone und Android noch nicht ausprobiert.
+- [x] Impressum und Datenschutz als Seiten, gefüllt aus `app/js/konfig.js`. Die echten Angaben und die rechtliche Prüfung fehlen noch, das macht Julian.
+- [x] Beispiel-Daten ausschaltbar über `konfig.beispielDaten`, zusätzlich entfernbar in der Verwaltung. Betreiber-Zugang über `konfig.adminEmails`, ab Phase 2 über die Tabelle `admins`.
+- [x] Die Verwaltung zeigt unter Einstellungen eine Liste, was bis zum Start noch offen ist.
 
 Erfolg: Die App läuft unter der eigenen Adresse, ein Fremder kann ohne Konto bestellen, ein Truck kann sich selbst eintragen.
 
@@ -70,6 +71,8 @@ Erfolg: Die App läuft unter der eigenen Adresse, ein Fremder kann ohne Konto be
 - 04.12.2026: Das Zusammenfassen der Marker rechnet die App selbst auf einem Pixelraster, kein Supercluster. Marker brauchen `position` von MapLibre, eigenes `position` bricht die Lage.
 - 04.12.2026: `[hidden] { display: none !important; }` ist nötig, sonst überschreibt eine Ansichtsregel das Attribut und legt eine weisse Fläche über alles.
 - 04.12.2026: Playwright nutzt den vorinstallierten Chromium über `executablePath`, weil die mitgelieferte Version nicht passt.
+- 05.12.2026: Alle Einstellungen der Veröffentlichung stehen in `app/js/konfig.js`. Die Datei liegt im Browser und ist öffentlich lesbar, deshalb kommt dort nie ein geheimer Schlüssel hinein.
+- 05.12.2026: Das Repo hat bisher keinen `main`. Cloudflare Pages muss zuerst auf den Arbeits-Branch zeigen, bis Julian ihn nach `main` übernimmt.
 
 ## Entscheide
 

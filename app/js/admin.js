@@ -6,6 +6,7 @@ import {
 } from './core.js';
 import { daten, SPOT_ARTEN } from './data.js';
 import { wahlKarte, miniKarte } from './map.js';
+import { konfig, impressumVollstaendig } from './konfig.js';
 
 const TABS = [
   ['plaetze', 'Plätze'],
@@ -280,6 +281,30 @@ async function tabMeldungen(ctx, rumpf) {
 
 /* ---------- Einstellungen ---------- */
 
+/** Was vor dem echten Start noch fehlt. Prueft den wirklichen Zustand. */
+function startListe(beispiele) {
+  const punkte = [
+    ['Datenbank und Anmeldung', Boolean(konfig.supabase.url),
+      'Supabase, Region Zürich', 'Fehlt noch (Phase 2)'],
+    ['Impressum', impressumVollstaendig(),
+      'Angaben eingetragen', 'Angaben fehlen in app/js/konfig.js'],
+    ['Betreiber-Zugang', Boolean(konfig.adminEmails.length) || Boolean(konfig.supabase.url),
+      'Eingetragen', 'Keine E-Mail hinterlegt'],
+    ['Eigene Adresse', location.hostname === konfig.domain,
+      konfig.domain, `Läuft auf ${location.hostname || 'unbekannt'}`],
+    ['Beispiel-Daten entfernt', beispiele === 0,
+      'Keine Beispiele mehr', `${beispiele} Beispiel-Trucks sind noch da`]
+  ];
+  return punkte.map(([titel, erfuellt, ja, nein]) => reihe({
+    titel,
+    text: erfuellt ? ja : nein,
+    marke: h('span', {
+      class: erfuellt ? 'marke marke-blau' : 'marke',
+      text: erfuellt ? 'Erledigt' : 'Offen'
+    })
+  }));
+}
+
 async function tabEinstellungen(ctx, rumpf) {
   const trucks = await daten.trucks({ alle: true });
   const beispiele = trucks.filter((t) => t.beispiel);
@@ -287,7 +312,9 @@ async function tabEinstellungen(ctx, rumpf) {
   rumpf.append(
     h('div', { class: 'block', style: 'gap:8px' },
       h('h2', { class: 't3', text: 'Beispiel-Daten' }),
-      h('p', { class: 'gedimmt', text: `${beispiele.length} von ${trucks.length} Trucks sind Beispiele. Vor dem echten Start entfernen.` }),
+      h('p', { class: 'gedimmt', text: beispiele.length
+        ? `${beispiele.length} von ${trucks.length} Trucks sind Beispiele. Vor dem echten Start entfernen.`
+        : 'Keine Beispiel-Daten vorhanden.' }),
       h('button', {
         class: 'knopf knopf-rot knopf-breit', type: 'button', disabled: !beispiele.length,
         onclick: async () => {
@@ -303,13 +330,8 @@ async function tabEinstellungen(ctx, rumpf) {
     ),
     h('div', { class: 'trenner' }),
     h('div', { class: 'block', style: 'gap:8px' },
-      h('h2', { class: 't3', text: 'Offen bis zum Start' }),
-      h('div', { class: 'feldkarte' },
-        reihe({ titel: 'Datenbank und Anmeldung', text: 'Phase 2: Supabase, Region Zürich' }),
-        reihe({ titel: 'Impressum und Datenschutz', text: 'Mit echten Angaben füllen und rechtlich prüfen lassen' }),
-        reihe({ titel: 'Admin-E-Mail eintragen', text: 'Tabelle admins in der Datenbank' }),
-        reihe({ titel: 'Eigene Adresse und Hosting', text: 'Phase 3: Cloudflare Pages und truckify.ch' })
-      )
+      h('h2', { class: 't3', text: 'Bereit für den Start' }),
+      h('div', { class: 'feldkarte' }, ...startListe(beispiele.length))
     ),
     h('div', { class: 'trenner' }),
     h('button', {

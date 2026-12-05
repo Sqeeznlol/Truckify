@@ -1,6 +1,6 @@
 // Service Worker: App-Dateien aus dem Speicher, Kartenkacheln aus dem Netz.
 
-const VERSION = 'truckify-v10-1';
+const VERSION = 'truckify-v10-2';
 const SCHALE = [
   './',
   './index.html',
@@ -13,6 +13,7 @@ const SCHALE = [
   './schrift/inter-latin-ext.woff2',
   './data/orte.json',
   './icons/icon.svg',
+  './js/konfig.js',
   './js/core.js',
   './js/data.js',
   './js/map.js',

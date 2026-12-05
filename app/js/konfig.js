@@ -1,0 +1,49 @@
+// Zentrale Einstellungen der Veröffentlichung.
+//
+// Diese Datei liegt im Browser und ist für jeden lesbar. Nie Schlüssel
+// hineinschreiben, die geheim bleiben müssen. Der Supabase-Schlüssel
+// «service_role» gehört nie hierhin.
+
+export const konfig = {
+  /** Name und Adresse der App. */
+  name: 'Truckify',
+  domain: 'truckify.ch',
+
+  /**
+   * Beispiel-Trucks und Beispiel-Plätze beim ersten Öffnen anlegen.
+   * Vor dem echten Start auf false setzen. In der Verwaltung lassen sie
+   * sich auch nachträglich entfernen.
+   */
+  beispielDaten: true,
+
+  /**
+   * Angaben für das Impressum. Leere Felder zeigt die App als «fehlt noch».
+   * Julian trägt sie vor dem Start ein und lässt sie rechtlich prüfen.
+   */
+  betreiber: {
+    verantwortlich: '',
+    adresse: '',
+    email: '',
+    telefon: '',
+    handelsregister: ''
+  },
+
+  /**
+   * Betreiber-Zugang. Ab Phase 2 entscheidet allein die Tabelle «admins»
+   * in der Datenbank, wer Verwaltung sieht. Diese Liste gilt nur für die
+   * Fassung ohne Datenbank.
+   */
+  adminEmails: [],
+
+  /** Ab Phase 2. Nur die öffentliche Adresse und der anon-Schlüssel. */
+  supabase: {
+    url: '',
+    anonKey: ''
+  }
+};
+
+/** Steht genug für ein gültiges Impressum bereit? */
+export function impressumVollstaendig() {
+  const b = konfig.betreiber;
+  return Boolean(b.verantwortlich && b.adresse && b.email);
+}

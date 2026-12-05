@@ -7,6 +7,7 @@ import {
 } from './core.js';
 import { daten, STATUS_TEXT, OFFENE_STATUS, MAX_OFFEN } from './data.js';
 import { miniKarte, routeUrl, SCHWEIZ } from './map.js';
+import { konfig, impressumVollstaendig } from './konfig.js';
 
 const NAH = 25000; // bis hier gilt ein Truck als in der Nähe
 
@@ -67,7 +68,11 @@ export async function ansichtEntdecken(ctx) {
   if (!mitStandort.length) {
     wurzel.append(leerZustand(
       'Heute steht kein Truck',
-      'Für heute hat sich kein Truck eingetragen. Morgen wieder vorbeischauen.'
+      'Für heute hat sich kein Truck eingetragen. Morgen wieder vorbeischauen.',
+      h('button', {
+        class: 'knopf knopf-rand', type: 'button',
+        onclick: () => ctx.router.geh('portal')
+      }, 'Ich habe einen Truck')
     ));
   } else {
     const offenAnzahl = nah.filter((e) => e.offen).length;
@@ -1036,30 +1041,48 @@ export async function ansichtProfil(ctx) {
 const PLATZHALTER = 'Noch auszufüllen';
 
 export function ansichtImpressum(ctx) {
+  const b = konfig.betreiber;
+  const fehlt = !impressumVollstaendig();
   const wurzel = h('div', { class: 'block' },
     h('h1', { class: 't2', text: 'Impressum' }),
     h('div', { class: 'feldkarte' },
-      reihe({ titel: 'Verantwortlich', text: PLATZHALTER }),
-      reihe({ titel: 'Adresse', text: PLATZHALTER }),
-      reihe({ titel: 'E-Mail', text: PLATZHALTER }),
-      reihe({ titel: 'Handelsregister', text: PLATZHALTER })
+      reihe({ titel: 'Verantwortlich', text: b.verantwortlich || PLATZHALTER }),
+      reihe({ titel: 'Adresse', text: b.adresse || PLATZHALTER }),
+      reihe({ titel: 'E-Mail', text: b.email || PLATZHALTER }),
+      b.telefon ? reihe({ titel: 'Telefon', text: b.telefon }) : null,
+      reihe({ titel: 'Handelsregister', text: b.handelsregister || 'Kein Eintrag' })
     ),
-    hinweisKasten('Diese Seite ist noch nicht ausgefüllt und vor dem Start rechtlich zu prüfen.')
+    fehlt
+      ? hinweisKasten('Diese Seite ist noch nicht ausgefüllt. Die Angaben stehen in app/js/konfig.js und sind vor dem Start rechtlich zu prüfen.')
+      : null
   );
   return { art: 'seite', titel: 'Impressum', zurueck: true, el: wurzel };
 }
 
 export function ansichtDatenschutz(ctx) {
+  const mitDatenbank = Boolean(konfig.supabase.url);
   const wurzel = h('div', { class: 'block' },
     h('h1', { class: 't2', text: 'Datenschutz' }),
-    h('p', { class: 'gedimmt', text: 'In dieser Fassung bleiben alle Daten im Browser. Es werden keine Daten an einen Server gesendet.' }),
+    h('p', { class: 'gedimmt', text: mitDatenbank
+      ? 'Für den Betrieb der App werden nur die Daten gespeichert, die eine Bestellung braucht.'
+      : 'In dieser Fassung bleiben alle Daten im Browser. Es werden keine Daten an einen Server gesendet.' }),
     h('div', { class: 'feldkarte' },
       reihe({ titel: 'Standort', text: 'Nur im Gerät, nur solange die App offen ist. Wird nie gesendet.' }),
-      reihe({ titel: 'Bestellungen', text: 'Im Speicher des Browsers, mit Vorname und Anmerkung.' }),
+      reihe({ titel: 'Bestellungen', text: mitDatenbank
+        ? 'Vorname, Anmerkung, Positionen und Abholzeit. Sichtbar für den gewählten Truck und den Betreiber.'
+        : 'Im Speicher des Browsers, mit Vorname und Anmerkung.' }),
+      mitDatenbank
+        ? reihe({ titel: 'Speicherort', text: 'Supabase, Region Zürich (Schweiz).' })
+        : null,
       reihe({ titel: 'Kartenkacheln', text: 'Die Karte lädt Kacheln von OpenFreeMap. Dabei wird die IP-Adresse übermittelt.' }),
-      reihe({ titel: 'Auswertung', text: 'Keine Zählpixel, keine Werbung, keine fremden Skripte.' })
+      reihe({ titel: 'Auswertung', text: 'Keine Zählpixel, keine Werbung, keine fremden Skripte.' }),
+      konfig.betreiber.email
+        ? reihe({ titel: 'Auskunft und Löschung', text: konfig.betreiber.email })
+        : null
     ),
-    hinweisKasten('Mit der Datenbank in Phase 2 ändert sich dieser Text. Vor dem Start rechtlich prüfen lassen.')
+    hinweisKasten(mitDatenbank
+      ? 'Vor dem Start rechtlich prüfen lassen.'
+      : 'Mit der Datenbank in Phase 2 ändert sich dieser Text. Vor dem Start rechtlich prüfen lassen.')
   );
   return { art: 'seite', titel: 'Datenschutz', zurueck: true, el: wurzel };
 }

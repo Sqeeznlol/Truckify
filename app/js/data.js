@@ -6,6 +6,7 @@
 // 'grenze', 'besetzt', 'ungueltig'.
 
 import { ablage, erstelleBus, isoTag, istOffen, zeitAmTag, zufallId, begrenzen, schluessel } from './core.js';
+import { konfig } from './konfig.js';
 
 export const STATUS = ['neu', 'angenommen', 'bereit', 'abgeholt', 'abgelehnt', 'storniert'];
 export const STATUS_TEXT = {
@@ -226,6 +227,14 @@ function beispielAufbauen() {
   return { trucks, menuPosten, plan, tagesmenu, spots, bestellungen: [], reviews: [], reports: [] };
 }
 
+/** Ohne Beispiel-Daten: alles leer. Trucks und Plaetze entstehen im Betrieb. */
+function leereDb() {
+  return {
+    trucks: [], menuPosten: [], plan: [], tagesmenu: [], spots: [],
+    bestellungen: [], reviews: [], reports: []
+  };
+}
+
 /* ---------- Demo-Umsetzung im Browser ---------- */
 
 const ABLAGE_SCHLUESSEL = 'demo-daten-v1';
@@ -254,7 +263,7 @@ class DemoDaten {
       // Zeiten eines frueheren Besuchs am selben Tag auffrischen
       this.#zeitenAuffrischen();
     } else {
-      this.db = beispielAufbauen();
+      this.db = konfig.beispielDaten ? beispielAufbauen() : leereDb();
       // Bestellungen eines frueheren Tages behalten
       if (gespeichert && gespeichert.db && Array.isArray(gespeichert.db.bestellungen)) {
         this.db.bestellungen = gespeichert.db.bestellungen;
@@ -263,7 +272,7 @@ class DemoDaten {
       }
       this.#sichern();
     }
-    return { nutzer: this.nutzer, beispielDaten: true };
+    return { nutzer: this.nutzer, beispielDaten: konfig.beispielDaten };
   }
 
   #zeitenAuffrischen() {
@@ -761,7 +770,7 @@ class DemoDaten {
   /** Nur Demo: setzt alles zurück. */
   async zuruecksetzen() {
     ablage.weg(ABLAGE_SCHLUESSEL);
-    this.db = beispielAufbauen();
+    this.db = konfig.beispielDaten ? beispielAufbauen() : leereDb();
     this.#melden('alles-neu', null);
   }
 
