@@ -778,7 +778,9 @@ body[data-art='handy'] #breitseite { display: none; }
   --k-wasser: #bfd8ea;
   --k-fluss: #abc9de;
   --k-ort: #1d1d1f;
+  --k-ort-klein: #5b5b62;
   --k-ort-punkt: #44444a;
+  --k-marker-rand: #ffffff;
   --k-wasser-text: #46789c;
 }
 html[data-thema='dunkel'] .ersatz-karte {
@@ -788,8 +790,10 @@ html[data-thema='dunkel'] .ersatz-karte {
   --k-grenze: #5a5a61;
   --k-wasser: #1c3645;
   --k-fluss: #274457;
-  --k-ort: #eaeaec;
-  --k-ort-punkt: #9a9aa2;
+  --k-ort: #f2f2f4;
+  --k-ort-klein: #9b9ba3;
+  --k-ort-punkt: #8c8c94;
+  --k-marker-rand: #ffffff;
   --k-wasser-text: #6fa3c5;
 }
 .ersatz-karte.waehlt { cursor: crosshair; }
@@ -823,25 +827,27 @@ html[data-thema='dunkel'] .ersatz-karte {
 }
 .ersatz-ort text { fill: var(--k-ort); }
 .ersatz-ort circle { fill: var(--k-ort-punkt); }
+/* Kleine Orte treten zurueck: die Karte soll gelesen, nicht buchstabiert werden. */
+.ersatz-ort.ist-klein text { fill: var(--k-ort-klein); }
 .ersatz-wasser text { fill: var(--k-wasser-text); stroke: var(--k-wasser); font-style: italic; }
 
 .ersatz-marker { position: absolute; inset: 0; pointer-events: none; }
 .ersatz-punkt, .ersatz-ich { position: absolute; transform: translate(-50%, -50%); border-radius: 999px; pointer-events: auto; }
 .ersatz-punkt {
   width: 34px; height: 34px; padding: 0; cursor: pointer;
-  border: 2px solid var(--flaeche); background: var(--blau);
-  box-shadow: var(--schatten-s); overflow: hidden;
+  border: 2.5px solid var(--k-marker-rand); background: var(--blau);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45); overflow: hidden;
 }
 .ersatz-punkt img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .ersatz-punkt.ist-gewaehlt { border-color: var(--blau); transform: translate(-50%, -50%) scale(1.18); }
 .ersatz-punkt:focus-visible { outline: 2px solid var(--blau); outline-offset: 2px; }
-.ersatz-ich { width: 16px; height: 16px; background: var(--blau); border: 3px solid var(--flaeche); box-shadow: var(--schatten-s); }
+.ersatz-ich { width: 16px; height: 16px; background: var(--blau); border: 3px solid var(--k-marker-rand); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45); }
 .ersatz-haufen {
   position: absolute; transform: translate(-50%, -50%);
   width: 38px; height: 38px; padding: 0; cursor: pointer; pointer-events: auto;
-  border: 2px solid var(--flaeche); border-radius: 999px;
+  border: 2.5px solid var(--k-marker-rand); border-radius: 999px;
   background: var(--fg); color: var(--bg);
-  box-shadow: var(--schatten-s);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45);
   font: inherit; font-size: var(--klein); font-weight: 620;
 }
 .ersatz-haufen:focus-visible { outline: 2px solid var(--blau); outline-offset: 2px; }

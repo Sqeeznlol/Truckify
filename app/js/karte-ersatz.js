@@ -48,17 +48,25 @@ function kartenDaten() {
 
 // Ab welcher Einwohnerzahl ein Ort ueberhaupt in Frage kommt. Weiter
 // draussen nur die grossen, sonst wird die Karte zum Buchstabenteppich.
-const SCHWELLE = [[1.0, 25000], [1.8, 12000], [3, 5000], [6, 1500], [Infinity, 0]];
+const SCHWELLE = [[1.4, 25000], [2.5, 12000], [4, 4000], [6, 1200], [Infinity, 0]];
 const schwelle = (sk) => SCHWELLE.find(([bis]) => sk <= bis)[1];
 
-// Je groesser der Ort, desto groesser Punkt und Schrift.
-const STUFE = (pop) =>
-  pop >= 60000 ? { gr: 14, gew: 650, r: 3.4 }
-    : pop >= 15000 ? { gr: 12.5, gew: 600, r: 2.8 }
-      : pop >= 4000 ? { gr: 11.5, gew: 560, r: 2.2 }
-        : { gr: 10.5, gew: 500, r: 1.8 };
+// Zwei Ortsnamen duerfen sich nicht nur nicht beruehren, sie brauchen Luft.
+// Sonst draengen sich die Agglomerationsgemeinden um jede Stadt.
+const abstand = (sk) => (sk <= 1.4 ? 72 : sk <= 2.5 ? 66 : sk <= 4 ? 60 : 54);
 
-const SK_MAX = 16;
+// Je groesser der Ort, desto groesser Punkt und Schrift. Drei klare Stufen,
+// damit man auf einen Blick sieht, was eine Stadt ist und was ein Dorf.
+const STUFE = (pop) =>
+  // Eine grosse Stadt steht immer, auch wenn die naechste nahe liegt:
+  // Winterthur neben Zuerich wegzulassen waere falsch.
+  pop >= 50000 ? { gr: 15, gew: 660, r: 3.6, klein: false, immer: true }
+    : pop >= 12000 ? { gr: 12.5, gew: 580, r: 2.6, klein: false }
+      : { gr: 11, gew: 500, r: 2, klein: true };
+
+// Naeher als etwa 50 Kilometer Bildbreite gibt diese Karte nichts mehr her:
+// sie kennt keine Strassen. Ein leeres Bild waere schlechter als keines.
+const SK_MAX = 8;
 const NS = 'http://www.w3.org/2000/svg';
 const s = (name, attr = {}) => {
   const el = document.createElementNS(NS, name);
@@ -232,8 +240,11 @@ export function ersatzKarte(halter, { aufTruck, aufOrt, aufLeer } = {}) {
     schrift.replaceChildren();
     if (!d) return;
 
-    const setzen = (text, bx, by, { gr, gew, r }, klasse) => {
+    const luft = abstand(an.sk);
+    const gesetzteOrte = [];
+    const setzen = (text, bx, by, { gr, gew, r, klein, immer }, klasse) => {
       const { px, py } = zuPx(bx, by, m);
+      if (r && !immer && gesetzteOrte.some((o) => Math.hypot(o.x - px, o.y - py) < luft)) return false;
       const breite = text.length * gr * 0.56;
       const hoehe = gr * 1.25;
       // Acht Lagen der Reihe nach, zuerst dicht am Punkt, dann weiter weg.
@@ -259,8 +270,8 @@ export function ersatzKarte(halter, { aufTruck, aufOrt, aufLeer } = {}) {
         if (x0 < 2 || y0 < 2 || x1 > m.w - 2 || y1 > m.hh - 2) continue;
         if (!frei(x0 - 2, y0 - 1, x1 + 2, y1 + 1)) continue;
         nimm(x0 - 2, y0 - 1, x1 + 2, y1 + 1);
-        if (r) nimm(px - r - 1, py - r - 1, px + r + 1, py + r + 1);
-        const g = s('g', { class: klasse });
+        if (r) { nimm(px - r - 1, py - r - 1, px + r + 1, py + r + 1); gesetzteOrte.push({ x: px, y: py }); }
+        const g = s('g', { class: klasse + (klein ? ' ist-klein' : '') });
         if (r) g.append(s('circle', { cx: px, cy: py, r }));
         const t = s('text', {
           x: lage.x, y: lage.y + gr * 0.35, 'font-size': gr, 'font-weight': gew, 'text-anchor': lage.anker
@@ -278,7 +289,7 @@ export function ersatzKarte(halter, { aufTruck, aufOrt, aufLeer } = {}) {
     // Erst die grossen Staedte, dann die Seen, dann der Rest: so bekommt
     // immer das Wichtigere den Platz.
     for (const [name, x, y, pop] of d.orte) {
-      if (pop < 20000) break;
+      if (pop < 50000) break;
       if (setzen(name, x, y, STUFE(pop), 'ersatz-ort')) gesetzt++;
     }
     if (an.sk > skMin() * 0.95) {
@@ -287,7 +298,7 @@ export function ersatzKarte(halter, { aufTruck, aufOrt, aufLeer } = {}) {
       }
     }
     for (const [name, x, y, pop] of d.orte) {
-      if (pop >= 20000) continue;
+      if (pop >= 50000) continue;
       if (pop < grenze || gesetzt > 140) break;
       if (setzen(name, x, y, STUFE(pop), 'ersatz-ort')) gesetzt++;
     }

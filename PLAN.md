@@ -226,6 +226,22 @@ Erfolgskriterium: Mit gesperrten Kacheln zeigt die Startseite eine Landkarte
 mit Zuerich, Genf, den Seen und den Trucks, auf 390 px und 1440 px, hell und
 dunkel. Zoomen bringt feinere Orte. Sieben Tests in `tests/karte.spec.js`.
 
+### Nachgebessert: lesbar statt vollstaendig (V18)
+
+Die erste Fassung schrieb jeden Ort hin, den sie unterbringen konnte. Das
+war ein Buchstabenteppich, und die Trucks gingen darin unter.
+
+- [x] Ortsnamen brauchen Luft: Mindestabstand von 72 px in der Uebersicht
+      bis 54 px ganz nah. Damit fallen die Agglomerationsgemeinden weg,
+      nicht aber die Staedte. Eine Stadt ab 50'000 steht immer, sonst
+      waere Winterthur neben Zuerich verschwunden.
+- [x] Drei klare Schriftstufen statt vier, kleine Orte gedimmt.
+- [x] Trucks mit weissem Rand und Schatten: sie sind der Grund, warum
+      jemand auf die Karte schaut.
+- [x] Naeher als etwa 50 km Bildbreite laesst sich nicht mehr zoomen. Die
+      Karte kennt keine Strassen, ein leeres Bild waere schlechter als
+      keines.
+
 ### Die echte Strassenkarte, mit Netz geprueft
 
 Die Ersatzkarte ist der Notnagel. Der richtige Fall ist die Strassenkarte von
