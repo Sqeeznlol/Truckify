@@ -1,6 +1,6 @@
 # Plan Truckify
 
-Stand 05.12.2026: Phase 0 und Phase 1 erledigt. Phase 3 ist vorbereitet, soweit es ohne Konten geht. Julian hat am 05.12.2026 das Supabase-Projekt angelegt (udnhdfkppdoqipdiapui, Region prüfen). Nächster Schritt: Phase 2.
+Stand 05.12.2026: Phase 0 und Phase 1 erledigt. Phase 3 vorbereitet, soweit es ohne Konten geht. Das Supabase-Projekt steht (udnhdfkppdoqipdiapui). Schema, Zugriffsregeln, Funktionen und Regeltests liegen in `supabase/` und sind gegen Postgres 16 geprüft. Nächster Schritt: die SQL-Dateien im Dashboard einspielen, dann `app/js/data.js` auf Supabase umstellen.
 
 Regel: Immer nur der nächste offene Schritt. Nach jedem Schritt prüfen, abhaken, hier nachführen.
 
@@ -31,12 +31,14 @@ Geprüft am 04.12.2026: Screenshots Desktop 1440 px und Handy 390 px, je hell un
 
 Dafür braucht es ein Supabase-Projekt (Region Zürich). Julian legt es an oder meldet sich einmal in der Supabase-CLI an. Schlüssel nie in den Chat.
 
-- [ ] Schema in `supabase/` nach dem Datenmodell in `CLAUDE.md`. Die Schnittstelle in `app/js/data.js` gibt vor, was es können muss.
-- [ ] Zugriffsregeln (RLS) für jede Tabelle. Bestellen, Status ändern und Platz buchen als Datenbank-Funktionen, die Preise und Rechte prüfen.
-- [ ] Anmeldung: Kunden anonym, Trucks und Admin per E-Mail-Link.
-- [ ] Datenmodul auf Supabase umstellen, Live-Updates für Trucks, Standorte und Bestellstatus.
-- [ ] Fotos: Supabase Storage mit Ordner pro Truck.
-- [ ] Regeltests: fremden Truck ändern, fremde Bestellung lesen, Preis fälschen, Platz doppelt buchen, mehr als drei offene Bestellungen. Alles muss scheitern.
+- [x] Schema in `supabase/01_schema.sql` nach dem Datenmodell in `CLAUDE.md`. Grenzen und Wertebereiche stehen als Prüfungen in den Tabellen.
+- [x] Zugriffsregeln in `supabase/02_rls.sql` für jede Tabelle. Bestellen, Status, Platz buchen, Bewerten und Melden als Funktionen in `supabase/03_funktionen.sql`. Auf `orders` hat der Client weder `insert` noch `update`.
+- [ ] Anmeldung: Kunden anonym, Trucks und Admin per E-Mail-Link. Im Dashboard einzuschalten, dann im Client.
+- [ ] Datenmodul auf Supabase umstellen, Live-Updates für Trucks, Standorte und Bestellstatus. Die Tabellen liegen bereits in der Publikation `supabase_realtime`.
+- [x] Fotos: `supabase/04_storage.sql` legt den Eimer `truck-fotos` an, ein Ordner je Truck. Das Hochladen im Browser fehlt noch.
+- [x] Regeltests in `supabase/90_regeltests.sql`: 21 Prüfungen, darunter fremden Truck ändern, fremde Bestellung lesen, Preis fälschen, Platz doppelt buchen, mehr als drei offene Bestellungen. Alle bestanden.
+
+Geprüft am 05.12.2026: Die vier SQL-Dateien laufen auf einer frischen Postgres-16-Datenbank durch, auch zweimal hintereinander. Die Regeltests bestehen 21 von 21. Nachgebaut waren dabei nur die Supabase-Schemas `auth` und `storage`, gegen das echte Supabase ist noch nichts geprüft.
 
 Erfolg: Zwei Browser, ein Kunde und ein Truck. Die Bestellung erscheint beim Truck live, der Status kommt live zurück. Alle Regeltests bestehen.
 
@@ -72,6 +74,9 @@ Erfolg: Die App läuft unter der eigenen Adresse, ein Fremder kann ohne Konto be
 - 04.12.2026: `[hidden] { display: none !important; }` ist nötig, sonst überschreibt eine Ansichtsregel das Attribut und legt eine weisse Fläche über alles.
 - 04.12.2026: Playwright nutzt den vorinstallierten Chromium über `executablePath`, weil die mitgelieferte Version nicht passt.
 - 05.12.2026: Alle Einstellungen der Veröffentlichung stehen in `app/js/konfig.js`. Die Datei liegt im Browser und ist öffentlich lesbar, deshalb kommt dort nie ein geheimer Schlüssel hinein.
+- 05.12.2026: `reports` hängt bewusst an keinem Fremdschlüssel und trägt den Truck-Namen als Kopie. Eine Meldung ist ein Beleg und soll den gemeldeten Truck überleben. Zwei Fremdschlüssel mit «set null» auf derselben Zeile gerieten sich beim Löschen eines Zugangs ausserdem in die Quere.
+- 05.12.2026: Die Hilfsfunktionen `ist_admin` und `ist_mein_truck` brauchen das Ausführungsrecht auch für `anon`, weil Regeln sie aufrufen, die für Gäste gelten. Ohne das sieht ein Gast keinen einzigen Truck.
+- 05.12.2026: Bestellpositionen stehen als `jsonb` in `orders`, nicht in einer eigenen Tabelle. Sie ändern sich nach dem Anlegen nie und werden ausschliesslich von `public.bestellen()` geschrieben.
 - 05.12.2026: Das Repo hat bisher keinen `main`. Cloudflare Pages muss zuerst auf den Arbeits-Branch zeigen, bis Julian ihn nach `main` übernimmt.
 
 ## Entscheide
