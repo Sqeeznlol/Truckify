@@ -85,7 +85,7 @@ async function anmeldeAnsicht(ctx) {
   const trucks = await daten.trucks({ alle: true });
   wurzel.append(
     h('div', { class: 'feldkarte', style: 'padding:14px' },
-      h('p', { class: 'klein gedimmt', text: 'In dieser Fassung gibt es noch keine Anmeldung per E-Mail-Link. Zum Ausprobieren einen Beispiel-Truck wählen.' })
+      h('p', { class: 'klein gedimmt', text: 'Ohne Datenbank wird die Anmeldung nur nachgestellt. Zum Ausprobieren einen Beispiel-Truck wählen.' })
     )
   );
 

@@ -178,9 +178,18 @@ export async function ansichtEntdecken(ctx) {
     const weit = ort ? andere.filter((e) => e.meter === null || e.meter > NAH) : [];
     const offenAnzahl = sichtbar.filter((e) => e.offen).length;
 
+    // Ist gerade keiner offen, will man wissen, ab wann wieder. Ohne das
+    // steht man am Abend vor einer Liste und weiss nicht, warum.
+    const jetzt = new Date().toTimeString().slice(0, 5);
+    const spaeter = sichtbar
+      .map((e) => e.plan?.von)
+      .filter((v) => v && v > jetzt)
+      .sort();
     zaehler.replaceChildren(document.createTextNode(
       `${sichtbar.length} ${sichtbar.length === 1 ? 'Truck' : 'Trucks'}` +
-      (offenAnzahl ? ` · ${offenAnzahl} jetzt offen` : '')
+      (offenAnzahl ? ` · ${offenAnzahl} jetzt offen`
+        : spaeter.length ? ` · offen ab ${spaeter[0]}`
+          : ' · heute niemand mehr offen')
     ));
 
     listeHalter.replaceChildren();
@@ -533,7 +542,10 @@ export async function ansichtTruck(ctx, truckId) {
   // wissen, was es gibt, dann wo man es holt.
   const standortHalter = h('div', { class: 'block', style: 'gap:0' });
   if (plan) {
-    const kartenHalter = h('div', { class: 'mini-karte' });
+    // Auf dem Desktop liegt die grosse Karte hinter dem Panel und zeigt
+    // denselben Punkt. Eine zweite Karte daneben waere doppelt.
+    const eigeneKarte = document.body.dataset.art === 'handy';
+    const kartenHalter = eigeneKarte ? h('div', { class: 'mini-karte' }) : null;
     standortHalter.append(
       h('div', { class: 'block', style: 'gap:8px' },
         h('h2', { class: 't3', text: 'Standort heute' }),
@@ -551,9 +563,11 @@ export async function ansichtTruck(ctx, truckId) {
         }, zeichen('karte'), 'Route anzeigen')
       )
     );
-    ctx.nachAnzeige(() => miniKarte(kartenHalter, {
-      lat: plan.lat, lon: plan.lon, thema: ctx.thema(), foto: truck.foto
-    }));
+    if (kartenHalter) {
+      ctx.nachAnzeige(() => miniKarte(kartenHalter, {
+        lat: plan.lat, lon: plan.lon, thema: ctx.thema(), foto: truck.foto
+      }));
+    }
   } else if (naechster) {
     standortHalter.append(h('div', { class: 'feldkarte' },
       reihe({ titel: `Nächster Standort ${tagName(naechster.tag)}`, text: `${naechster.adresse} · ${naechster.von} bis ${naechster.bis}` })

@@ -62,7 +62,7 @@ function anmeldeAnsicht(ctx) {
   } else {
     wurzel.append(
       h('div', { class: 'feldkarte', style: 'padding:14px' },
-        h('p', { class: 'klein gedimmt', text: 'In dieser Fassung gibt es noch keine Anmeldung per E-Mail-Link.' })
+        h('p', { class: 'klein gedimmt', text: 'Ohne Datenbank wird die Anmeldung nur nachgestellt. Wer in der Tabelle «admins» steht, sieht die Verwaltung spaeter mit seinem Google-Konto.' })
       ),
       h('button', {
         class: 'knopf knopf-haupt knopf-breit', type: 'button',

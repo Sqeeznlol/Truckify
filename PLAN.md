@@ -315,3 +315,29 @@ Tests: 124 gruen (vorher 120). Neu: Karte zeigt die Trucks mit Namen und
 nichts haengt am Rand heraus, ohne Foto steht kein Platzhalter,
 Quellenangabe sichtbar. Zwei alte Kartentests passten nicht mehr zum
 neuen Startausschnitt und wurden umgeschrieben.
+
+### Zweiter Durchgang, gleiche Runde
+
+- [x] Tippflaechen der Karten-Marker: Schildchen sind 25 px hoch, die
+      Trefferflaeche ist jetzt 45 px, die der Haufen 56 px. Unsichtbar,
+      ohne dass die Schildchen groesser werden.
+- [x] Auf dem Desktop stand unter "Standort heute" eine zweite Karte,
+      obwohl die grosse Karte hinter dem Panel denselben Punkt zeigt. Auf
+      dem Handy bleibt sie, dort sieht man die grosse Karte nicht.
+- [x] In der breiten Ansicht lief ein Knopf ueber 832 px. Jetzt hoechstens
+      420 px.
+- [x] Portal und Verwaltung sagten "keine Anmeldung per E-Mail-Link".
+      Das stimmt so nicht mehr: ohne Datenbank wird die Anmeldung
+      nachgestellt, mit Datenbank laeuft sie ueber Google.
+- [x] Ist gerade kein Truck offen, steht jetzt "offen ab 11:00" oder
+      "heute niemand mehr offen" statt nur der Anzahl.
+
+### Was als Naechstes auffaellt (noch offen)
+
+- Die App kennt nur heute. Ein Truck ohne Plan fuer heute faellt ganz aus
+  der Liste, obwohl er morgen irgendwo steht. Ein Abschnitt "Morgen
+  unterwegs" waere der naechste echte Schritt. Vorbestellen bleibt dabei
+  auf heute beschraenkt.
+- Trucks haben keine Fotos, bis sie selbst eines hochladen. Das ist
+  richtig so, macht die Liste aber karg. Das Portal sollte beim ersten
+  Einrichten deutlicher nach einem Foto fragen.
