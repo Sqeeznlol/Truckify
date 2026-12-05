@@ -12,21 +12,9 @@ import { fehler, OFFENE_STATUS, MAX_OFFEN, SPOT_ARTEN } from './data-basis.js';
 
 // Abstrakte Platzhalter-Flaeche, damit Marker unterscheidbar sind.
 // Echte Fotos kommen in Phase 2 aus dem Speicher. Keine Buchstaben, kein Zeichen.
-function platzhalterFoto(ton) {
-  const svg =
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160">` +
-    `<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">` +
-    `<stop offset="0" stop-color="hsl(${ton} 24% 62%)"/>` +
-    `<stop offset="1" stop-color="hsl(${(ton + 26) % 360} 22% 40%)"/>` +
-    `</linearGradient></defs><rect width="160" height="160" fill="url(#g)"/>` +
-    `<circle cx="112" cy="48" r="52" fill="hsl(${ton} 20% 72%)" opacity=".3"/>` +
-    `</svg>`;
-  return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
-}
-
 const BEISPIEL_TRUCKS = [
   {
-    name: 'Alpenburger', kueche: 'Burger', ton: 206,
+    name: 'Alpenburger', kueche: 'Burger',
     beschreibung: 'Rindfleisch aus der Zentralschweiz, Brot vom Beck im Dorf. Pommes frisch geschnitten.',
     telefon: '+41 41 700 11 22', zahlung: ['bar', 'twint'], vorbestellung: true,
     menu: [
@@ -38,7 +26,7 @@ const BEISPIEL_TRUCKS = [
     ]
   },
   {
-    name: 'Rollende Pizzeria', kueche: 'Pizza', ton: 18,
+    name: 'Rollende Pizzeria', kueche: 'Pizza',
     beschreibung: 'Holzofen auf dem Anhänger. Teig 48 Stunden geruht.',
     telefon: '+41 41 700 22 33', zahlung: ['bar', 'twint', 'karte'], vorbestellung: true,
     menu: [
@@ -49,7 +37,7 @@ const BEISPIEL_TRUCKS = [
     ]
   },
   {
-    name: 'Chäsgrotte', kueche: 'Schweizer Küche', ton: 42,
+    name: 'Chäsgrotte', kueche: 'Schweizer Küche',
     beschreibung: 'Raclette im Brot und Chässchnitte. Käse von der Alp Rigi.',
     telefon: '+41 41 700 33 44', zahlung: ['bar', 'twint'], vorbestellung: true,
     menu: [
@@ -60,7 +48,7 @@ const BEISPIEL_TRUCKS = [
     ]
   },
   {
-    name: 'Banh Mi Bros', kueche: 'Vietnamesisch', ton: 150,
+    name: 'Banh Mi Bros', kueche: 'Vietnamesisch',
     beschreibung: 'Baguette, eingelegtes Gemüse, frische Kräuter. Auch vegan.',
     telefon: '+41 41 700 44 55', zahlung: ['twint', 'karte'], vorbestellung: true,
     menu: [
@@ -71,7 +59,7 @@ const BEISPIEL_TRUCKS = [
     ]
   },
   {
-    name: 'Döner Express', kueche: 'Döner', ton: 24,
+    name: 'Döner Express', kueche: 'Döner',
     beschreibung: 'Kalbsspiess, Brot aus eigenem Ofen, Sauce nach Wahl.',
     telefon: '+41 41 700 55 66', zahlung: ['bar', 'twint'], vorbestellung: false,
     menu: [
@@ -82,7 +70,7 @@ const BEISPIEL_TRUCKS = [
     ]
   },
   {
-    name: 'Curry Caravan', kueche: 'Indisch', ton: 274,
+    name: 'Curry Caravan', kueche: 'Indisch',
     beschreibung: 'Zwei Curries am Tag, Reis und Naan. Immer eines vegan.',
     telefon: '+41 41 700 66 77', zahlung: ['bar', 'twint', 'karte'], vorbestellung: true,
     menu: [
@@ -93,7 +81,7 @@ const BEISPIEL_TRUCKS = [
     ]
   },
   {
-    name: 'Kaffeewagen Zug', kueche: 'Kaffee und Gebäck', ton: 32,
+    name: 'Kaffeewagen Zug', kueche: 'Kaffee und Gebäck',
     beschreibung: 'Rösterei aus Luzern, Gipfeli vom Beck. Morgens an der Baustelle.',
     telefon: '+41 41 700 77 88', zahlung: ['bar', 'twint'], vorbestellung: true,
     menu: [
@@ -104,7 +92,7 @@ const BEISPIEL_TRUCKS = [
     ]
   },
   {
-    name: 'Poke Point', kueche: 'Poke Bowl', ton: 192,
+    name: 'Poke Point', kueche: 'Poke Bowl',
     beschreibung: 'Bowls mit Lachs, Thon oder Tofu. Reis oder Salat als Basis.',
     telefon: '+41 41 700 88 99', zahlung: ['twint', 'karte'], vorbestellung: true,
     menu: [
@@ -175,7 +163,8 @@ function beispielAufbauen() {
     const id = `truck-${i + 1}`;
     trucks.push({
       id, inhaber: `demo-inhaber-${i + 1}`, name: t.name, kueche: t.kueche,
-      beschreibung: t.beschreibung, telefon: t.telefon, foto: platzhalterFoto(t.ton),
+      // Kein erfundenes Foto: ein echter Truck laedt seines im Portal hoch.
+      beschreibung: t.beschreibung, telefon: t.telefon, foto: null,
       zahlung: t.zahlung, vorbestellung: t.vorbestellung,
       geprueft: true, ausgeblendet: false, beispiel: true
     });

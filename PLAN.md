@@ -264,3 +264,54 @@ dieser Runde zum ersten Mal mit Netz angeschaut, und dabei fiel auf:
 Die Ersatzkarte hat keine Strassen und keine Gemeindegrenzen. Natural Earth
 ist dafuer zu grob. Wer das will, braucht swisstopo swissTLMRegio, mehrere
 hundert MB. Die echte Karte hat Strassen, sie laedt nur im Artefakt nicht.
+
+## Phase 9: Die App vom Kunden her durchgesehen (V19)
+
+Julian sagte, die App sei als Kunde unbrauchbar. Sie wurde darum Bildschirm
+fuer Bildschirm angeschaut, mit Netz, auf 1440 px und 390 px, hell und
+dunkel, vom Oeffnen bis zur Abholnummer.
+
+Gefunden und behoben:
+
+- [x] **Die Karte zeigte kein Essen.** Beim Start passte sie die ganze
+      Schweiz ein. Acht Trucks fielen dabei in eine einzige schwarze Blase
+      ueber Zug, der Rest des Bildes war Frankreich. Jetzt legt sich der
+      Ausschnitt auf die Trucks, mit Zuschlag fuer die Schildchen, solange
+      niemand selbst geschoben hat. Gleiches in der Ersatzkarte, dort
+      begrenzt auf Regionsgroesse, weil sie keine Strassen kennt.
+- [x] **Marker sagten nichts.** Graue Kreise, einer wie der andere. Jetzt
+      traegt jeder Truck sein Schildchen mit Namen und einem gruenen Punkt,
+      wenn er offen ist. Der gewaehlte ist schwarz gefuellt. Weil
+      Schildchen breit sind, misst das Zusammenfassen jetzt waagrecht
+      grosszuegiger als senkrecht.
+- [x] **Erfundene Fotos.** Die Beispiel-Trucks hatten bunte Farbverlaeufe
+      als Bild, in der Liste, im Kopf der Truck-Seite und auf der Karte.
+      Das sieht nach Fehler aus und sagt nichts. Ohne Foto steht jetzt
+      nichts: kein Kaestchen, kein Heldenbild. Ein echter Truck laedt sein
+      Foto im Portal hoch.
+- [x] **Wo steht der Truck?** In der Liste fehlte der Ort. Jetzt:
+      "Burger · 1.2 km · Zug".
+- [x] **Reihenfolge der Truck-Seite.** Merken und Teilen standen vor dem
+      Menu. Jetzt: Name, offen bis, Beschreibung, Tagesmenue, Standort mit
+      Karte und Route, Angaben, Bewertungen, zuletzt Merken und Teilen.
+- [x] **Standort als Mangel gemeldet.** "Standort nicht gesetzt" als
+      erstes auf dem Bildschirm. Die Zeile ist weg, dafuer steht "In der
+      Naehe" zuvorderst in der Filterreihe. Auf dem Handy werden damit
+      zwei Truck-Zeilen mehr sichtbar.
+- [x] **Der Bestellbalken schwebte** mitten im Weissraum, wenn die Seite
+      kuerzer war als das Fenster. Jetzt klebt er unten. Leere Zustaende
+      stehen in der Mitte der freien Flaeche.
+- [x] **Die Meldung deckte den Hauptknopf zu.** Sie steht jetzt darueber.
+- [x] "CHF 16.50 je Stück" brach mitten im Wort um. Jetzt "à CHF 16.50".
+- [x] **Absturz nach dem Umschalten auf die Ersatzkarte**: aufgeschobene
+      Kartenbefehle liefen auf die schon entfernte Karte, `flyTo` von
+      `null`. Sie werden jetzt verworfen, wenn die Karte weg ist.
+- [x] **Die Quellenangabe fehlte.** CLAUDE.md und die Notiz zu V18 sagten,
+      sie stehe auf der Ersatzkarte. Sie stand nie im Code. GeoNames ist
+      CC BY 4.0, die Nennung ist Pflicht. Jetzt steht
+      "Natural Earth · GeoNames (CC BY 4.0)" auf der Karte, mit Test.
+
+Tests: 124 gruen (vorher 120). Neu: Karte zeigt die Trucks mit Namen und
+nichts haengt am Rand heraus, ohne Foto steht kein Platzhalter,
+Quellenangabe sichtbar. Zwei alte Kartentests passten nicht mehr zum
+neuen Startausschnitt und wurden umgeschrieben.

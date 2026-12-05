@@ -311,6 +311,9 @@ select.feld { appearance: none; padding-right: 36px; cursor: pointer; }
   background: var(--fg); color: var(--bg); box-shadow: none;
 }
 .chip:focus-visible { outline: 2px solid var(--blau); outline-offset: 2px; }
+/* Chip mit Zeichen davor, etwa der Standort. */
+.chip-bild { display: inline-flex; align-items: center; gap: 7px; padding-left: 12px; }
+.chip-bild svg { flex: 0 0 auto; }
 body[data-art='handy'] .chip { min-height: var(--tipp); }
 
 /* Knopf, der einen eingeschalteten Zustand zeigt (Merken). */
@@ -374,6 +377,10 @@ body[data-art='handy'] .chip { min-height: var(--tipp); }
   gap: 8px; padding: 48px 24px; text-align: center;
 }
 .leer .t3 { max-width: 22ch; }
+/* Ist nichts da, steht der Hinweis in der Mitte der freien Flaeche und
+   nicht oben unter einem Meer von Weiss. */
+.seiten-rumpf > .block > .leer:only-child,
+.breit-innen > .block > .leer:only-child { margin: auto 0; }
 .leer p { color: var(--fg-2); max-width: 32ch; }
 
 /* ---------- Truck-Liste ---------- */
@@ -395,7 +402,10 @@ body[data-art='handy'] .chip { min-height: var(--tipp); }
   background: var(--bg-3);
 }
 .truck-foto img { width: 100%; height: 100%; object-fit: cover; }
-.truck-foto-leer {
+
+/* Leerer Rahmen im Portal, solange der Truck kein Foto hochgeladen hat.
+   Das ist ein Feld zum Fuellen, kein Ersatz fuer ein Bild. */
+.foto-leer {
   width: 100%; height: 100%;
   background: var(--bg-3);
   box-shadow: inset 0 0 0 1px var(--linie);
@@ -433,7 +443,6 @@ body[data-art='handy'] .chip { min-height: var(--tipp); }
 
 .held { position: relative; margin: 0 calc(var(--pad) * -1); }
 .held-foto { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; background: var(--bg-3); }
-.held-leer { width: 100%; aspect-ratio: 16 / 9; background: var(--bg-3); }
 
 .menu-posten {
   display: flex; gap: 12px; align-items: center;
@@ -466,6 +475,10 @@ body[data-art='handy'] .chip { min-height: var(--tipp); }
   box-shadow: 0 -1px 0 var(--linie), var(--schatten);
 }
 .korb-balken .knopf { flex: 1 1 auto; }
+/* Ist die Seite kuerzer als das Fenster, gehoert der Balken trotzdem nach
+   unten. Sonst schwebt er mitten im Weissraum. */
+.seiten-rumpf > .block, .breit-innen > .block { min-height: 100%; }
+.korb-balken:last-child { margin-top: auto; }
 
 /* ---------- Abholnummer ---------- */
 
@@ -499,31 +512,40 @@ body[data-art='handy'] .chip { min-height: var(--tipp); }
 /* ---------- Karte: Marker ---------- */
 
 /* Die Lage setzt MapLibre selbst: hier kein position angeben. */
+/* Truck auf der Karte: ein Schildchen mit dem Namen. */
 .marker {
   cursor: pointer;
-  width: 42px; height: 42px; padding: 0; border: 0;
-  background: transparent;
-  display: flex; align-items: center; justify-content: center;
-}
-.marker-pin {
-  flex: 0 0 auto;
-  width: 36px; height: 36px; border-radius: 50%;
-  overflow: hidden; background: var(--bg-3);
-  box-shadow: 0 0 0 2.5px var(--bg), 0 2px 8px rgba(0, 0, 0, 0.3);
+  display: flex; align-items: center; gap: 6px;
+  max-width: 180px; padding: 5px 11px; border: 0; border-radius: 999px;
+  background: var(--bg); color: var(--fg);
+  font: inherit; font-size: 13px; font-weight: 580; line-height: 1.15;
+  box-shadow: 0 0 0 1px var(--linie-stark), 0 2px 10px rgba(0, 0, 0, 0.22);
   transition: transform 0.14s ease;
 }
-.marker-pin img { width: 100%; height: 100%; object-fit: cover; }
-.marker-pin-leer { width: 100%; height: 100%; background: var(--bg-3); }
-.marker:hover .marker-pin { transform: scale(1.1); }
-.marker[aria-current='true'] .marker-pin {
-  transform: scale(1.18);
-  box-shadow: 0 0 0 3px var(--blau), 0 3px 12px rgba(0, 0, 0, 0.35);
+.marker-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.marker-bild {
+  flex: 0 0 auto; width: 22px; height: 22px; border-radius: 50%;
+  object-fit: cover; margin-left: -4px;
 }
-.marker-offen {
-  position: absolute; top: 1px; right: 1px;
-  width: 11px; height: 11px; border-radius: 50%;
-  background: var(--gruen); box-shadow: 0 0 0 2px var(--bg);
+.marker-punkt {
+  flex: 0 0 auto; width: 7px; height: 7px; border-radius: 50%;
+  background: var(--gruen);
 }
+.marker:hover { transform: scale(1.05); }
+.marker[aria-current='true'] {
+  background: var(--fg); color: var(--bg);
+  box-shadow: 0 0 0 1px var(--fg), 0 3px 14px rgba(0, 0, 0, 0.3);
+  transform: scale(1.05);
+}
+.marker[aria-current='true'] .marker-punkt { background: var(--bg); }
+
+/* Punkt auf der kleinen Karte der Truck-Seite. */
+.steh-punkt {
+  width: 26px; height: 26px; border-radius: 50%;
+  background: var(--fg); overflow: hidden;
+  box-shadow: 0 0 0 3px var(--bg), 0 2px 8px rgba(0, 0, 0, 0.3);
+}
+.steh-punkt img { width: 100%; height: 100%; object-fit: cover; display: block; }
 
 .haufen {
   display: flex; align-items: center; justify-content: center;
@@ -718,9 +740,10 @@ body[data-breit='ja'] #meldungen {
   left: 50%; transform: translateX(-50%); bottom: 24px;
   width: min(420px, calc(100% - 32px));
 }
-/* Vollseite auf dem Handy: keine Leiste unten */
+/* Vollseite auf dem Handy: keine Leiste unten, dafuer oft ein Balken mit
+   dem Hauptknopf. Die Meldung legt sich nicht darueber. */
 body[data-voll='ja'] #meldungen {
-  bottom: calc(24px + env(safe-area-inset-bottom));
+  bottom: calc(96px + env(safe-area-inset-bottom));
 }
 
 /* Kopfzeile Desktop: Marke und Werkzeuge */
@@ -834,12 +857,20 @@ html[data-thema='dunkel'] .ersatz-karte {
 .ersatz-marker { position: absolute; inset: 0; pointer-events: none; }
 .ersatz-punkt, .ersatz-ich { position: absolute; transform: translate(-50%, -50%); border-radius: 999px; pointer-events: auto; }
 .ersatz-punkt {
-  width: 34px; height: 34px; padding: 0; cursor: pointer;
-  border: 2.5px solid var(--k-marker-rand); background: var(--blau);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45); overflow: hidden;
+  display: flex; align-items: center; gap: 6px;
+  max-width: 170px; padding: 5px 11px; cursor: pointer; border: 0;
+  background: var(--bg); color: var(--fg);
+  font: inherit; font-size: 13px; font-weight: 580; line-height: 1.15;
+  box-shadow: 0 0 0 1px var(--linie-stark), 0 2px 10px rgba(0, 0, 0, 0.3);
 }
-.ersatz-punkt img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.ersatz-punkt.ist-gewaehlt { border-color: var(--blau); transform: translate(-50%, -50%) scale(1.18); }
+.ersatz-punkt-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ersatz-punkt-offen { flex: 0 0 auto; width: 7px; height: 7px; border-radius: 50%; background: var(--gruen); }
+.ersatz-punkt img { flex: 0 0 auto; width: 22px; height: 22px; border-radius: 50%; object-fit: cover; margin-left: -4px; }
+.ersatz-punkt.ist-gewaehlt {
+  background: var(--fg); color: var(--bg);
+  box-shadow: 0 0 0 1px var(--fg), 0 3px 14px rgba(0, 0, 0, 0.35);
+}
+.ersatz-punkt.ist-gewaehlt .ersatz-punkt-offen { background: var(--bg); }
 .ersatz-punkt:focus-visible { outline: 2px solid var(--blau); outline-offset: 2px; }
 .ersatz-ich { width: 16px; height: 16px; background: var(--blau); border: 3px solid var(--k-marker-rand); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45); }
 .ersatz-haufen {
@@ -854,8 +885,11 @@ html[data-thema='dunkel'] .ersatz-karte {
 
 .ersatz-quelle {
   position: absolute; right: 16px; bottom: 14px;
-  font-size: var(--mini); color: var(--fg-3);
+  font-size: var(--mini); color: var(--fg-2);
   pointer-events: none;
+  /* Damit die Zeile ueber hellem wie dunklem Land lesbar bleibt. */
+  padding: 3px 7px; border-radius: 999px;
+  background: color-mix(in srgb, var(--k-land) 82%, transparent);
 }
 .ersatz-zoomleiste {
   position: absolute; right: 16px; bottom: 42px;
@@ -880,4 +914,6 @@ html[data-thema='dunkel'] .ersatz-karte {
 /* Auf dem Handy liegt unten das Blatt, darum stehen Knoepfe oben. */
 body[data-art='handy'] .ersatz-nochmals { bottom: auto; top: 16px; left: 16px; transform: none; }
 body[data-art='handy'] .ersatz-zoomleiste { bottom: auto; top: 16px; }
-body[data-art='handy'] .ersatz-quelle { bottom: auto; top: 112px; }
+/* Auf dem Handy deckt das Blatt den unteren Rand zu, darum oben links
+   unter dem Knopf "Karte laden". */
+body[data-art='handy'] .ersatz-quelle { bottom: auto; top: 62px; right: auto; left: 16px; }

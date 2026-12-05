@@ -15,6 +15,9 @@ test.describe('Karte', () => {
     await expect(ersatz.locator('.ersatz-land')).toHaveCount(1);
     await expect(ersatz.locator('.ersatz-punkt, .ersatz-haufen').first()).toBeVisible();
     await expect(page.locator('.ersatz-nochmals')).toBeVisible();
+    // GeoNames steht unter CC BY 4.0: die Nennung muss sichtbar sein.
+    await expect(ersatz.locator('.ersatz-quelle')).toBeVisible();
+    await expect(ersatz.locator('.ersatz-quelle')).toContainText('GeoNames');
   });
 
   test('Ein Haufen legt sich beim Tippen auseinander', async ({ page }) => {
@@ -35,10 +38,11 @@ test.describe('Karte', () => {
     await page.goto('/index.html');
     await expect(page.locator('.ersatz-karte')).toBeVisible({ timeout: 20000 });
 
+    // Der Ausschnitt liegt auf den Trucks, also auf der Zentralschweiz.
     const namen = page.locator('.ersatz-schrift text');
-    await expect(namen.filter({ hasText: 'Zürich' }).first()).toBeVisible();
-    await expect(namen.filter({ hasText: 'Genève' }).first()).toBeVisible();
-    await expect(page.locator('.ersatz-wasser text').first()).toBeVisible();
+    await expect(namen.filter({ hasText: 'Zug' }).first()).toBeVisible();
+    await expect(namen.filter({ hasText: 'Luzern' }).first()).toBeVisible();
+    expect(await namen.count()).toBeGreaterThanOrEqual(6);
     // Nichts darf ueber den Rand hinausragen: angeschnittene Namen sehen
     // nach einem Fehler aus.
     const feld = await page.locator('.ersatz-karte').boundingBox();
@@ -50,21 +54,24 @@ test.describe('Karte', () => {
     }
   });
 
-  test('Naeher zeigt feinere Orte', async ({ page }) => {
+  test('Die Ersatzkarte startet bei den Trucks und laesst sich herauszoomen', async ({ page }) => {
     await page.route('**tiles.openfreemap.org/**', (r) => r.abort());
     await page.goto('/index.html');
     await expect(page.locator('.ersatz-karte')).toBeVisible({ timeout: 20000 });
 
     const namen = () => page.locator('.ersatz-ort text').allTextContents();
-    const vorher = await namen();
     const weite = async () => Number((await page.locator('.ersatz-grund').getAttribute('viewBox')).split(' ')[2]);
+
+    // Der Start liegt auf den Trucks, nicht auf dem ganzen Land (Breite 1000).
+    const vorher = await namen();
     const weitVorher = await weite();
+    expect(weitVorher).toBeLessThan(500);
+    await expect(page.locator('.ersatz-punkt, .ersatz-haufen').first()).toBeVisible();
 
-    for (let i = 0; i < 4; i++) await page.locator('.ersatz-zoom').first().click();
+    // Herauszoomen zeigt mehr Land und andere Orte.
+    for (let i = 0; i < 4; i++) await page.locator('.ersatz-zoom').last().click();
     await page.waitForTimeout(500);
-
-    expect(await weite()).toBeLessThan(weitVorher / 3);
-    // Naeher dran stehen kleinere Orte, die vorher keinen Platz hatten.
+    expect(await weite()).toBeGreaterThan(weitVorher * 1.5);
     const neu = (await namen()).filter((n) => !vorher.includes(n));
     expect(neu.length).toBeGreaterThanOrEqual(3);
   });

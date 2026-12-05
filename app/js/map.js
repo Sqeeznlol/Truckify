@@ -14,8 +14,17 @@ export const SCHWEIZ = { lat: 46.8182, lon: 8.2275, zoom: 7.2 };
 // so gross ist wie dieser Rahmen. Nur gegen das Abdriften nach Afrika.
 const GRENZEN = [[0.5, 40.5], [16.5, 52.5]];
 
-/** Gitterweite fürs Zusammenfassen, in Bildpunkten. */
-const RASTER = 58;
+/**
+ * Platz, den ein Truck-Schildchen braucht, in Bildpunkten. Breiter als
+ * hoch, weil der Name daneben steht. Was naeher liegt, wird zusammengefasst.
+ */
+const RASTER_X = 118;
+const RASTER_Y = 46;
+
+/** Abstand zweier Punkte, gemessen in Schildchen-Breiten. */
+function naehe(a, b) {
+  return Math.hypot((a.x - b.x) / RASTER_X, (a.y - b.y) / RASTER_Y);
+}
 
 /**
  * Die Kacheln bringen jeden Namen in mehreren Sprachen. Ohne Zutun zeigt
@@ -70,6 +79,9 @@ export class Hauptkarte {
     this.ortWaehlen = false;
     this.karte = null;
     this.bereit = false;
+    // Solange niemand geschoben oder gezoomt hat, darf die App den
+    // Ausschnitt setzen. Danach nie mehr: der Benutzer hat das Sagen.
+    this.beruehrt = false;
     this._warteschlange = [];
   }
 
@@ -105,10 +117,10 @@ export class Hauptkarte {
       deutschBeschriften(this.karte);
       this.#startAusschnitt();
       this.zeichnen();
-      for (const f of this._warteschlange) f();
-      this._warteschlange = [];
+      this.#nachholen();
     });
     this.karte.on('move', () => this.zeichnen());
+    this.karte.on('movestart', (e) => { if (e.originalEvent) this.beruehrt = true; });
     this.karte.on('click', (e) => {
       if (this.ortWaehlen) {
         this.ortWaehlen = false;
@@ -127,14 +139,47 @@ export class Hauptkarte {
    * Beim Start die ganze Schweiz zeigen, aber nur im freien Teil: Panel
    * und Blatt liegen ueber der Karte.
    */
-  #startAusschnitt() {
+  /**
+   * Panel und Blatt der App liegen ueber der Karte. Was gezeigt wird,
+   * gehoert in den Teil, der frei bleibt.
+   */
+  #polster() {
     const b = this.halter.getBoundingClientRect();
     // Beim ersten Zeichnen steht data-art noch nicht immer, darum auch die
     // Breite pruefen. Sonst rechnet das Handy mit dem Polster des Panels.
     const handy = document.body.dataset.art === 'handy' || b.width < 700;
-    const pad = handy
+    return handy
       ? { top: 24, right: 24, bottom: Math.round(b.height * 0.54), left: 24 }
       : { top: 32, right: 32, bottom: 32, left: Math.min(600, b.width * 0.55) };
+  }
+
+  /**
+   * Beim Start auf die Trucks zoomen, nicht auf das Land. Wer die App
+   * oeffnet, will Essen sehen und nicht die Schweiz von oben.
+   */
+  #aufPunkteFassen() {
+    const b = this.halter.getBoundingClientRect();
+    if (b.width < 80 || b.height < 80 || !this.punkte.length) return;
+    const p0 = this.#polster();
+    // Die Schildchen sind breiter als der Punkt, auf dem sie sitzen. Ohne
+    // diesen Zuschlag haengt der aeusserste Name halb aus dem Bild.
+    const pad = {
+      top: p0.top + 26, right: p0.right + 76,
+      bottom: p0.bottom + 26, left: p0.left + 76
+    };
+    if (b.width - pad.left - pad.right < 80 || b.height - pad.top - pad.bottom < 80) return;
+    this.#spaeter(() => {
+      const r = new maplibregl.LngLatBounds();
+      for (const p of this.punkte) r.extend([p.lon, p.lat]);
+      try {
+        this.karte.fitBounds(r, { padding: pad, maxZoom: 13.4, animate: false });
+      } catch { /* zu kleine Flaeche */ }
+    });
+  }
+
+  #startAusschnitt() {
+    const b = this.halter.getBoundingClientRect();
+    const pad = this.#polster();
     if (b.width < 80 || b.height < 80) return;
     try {
       // fitBounds rechnet ungleiches Polster doppelt und zoomt dann zu
@@ -184,8 +229,7 @@ export class Hauptkarte {
     this.ersatz.setzePunkte(this.punkte);
     if (this.gewaehlt) this.ersatz.waehle(this.gewaehlt);
     if (this.ich) this.ersatz.zeigeIch(this.ich);
-    for (const f of this._warteschlange) f();
-    this._warteschlange = [];
+    this.#nachholen();
     // Ein zweiter Versuch, falls das Netz spaeter da ist.
     const nochmals = h('button', { class: 'knopf knopf-rand klein ersatz-nochmals', type: 'button', text: 'Karte laden' });
     nochmals.addEventListener('click', () => {
@@ -200,7 +244,20 @@ export class Hauptkarte {
   }
 
   #spaeter(f) {
-    if (this.bereit) f(); else this._warteschlange.push(f);
+    if (this.bereit) { if (this.karte) f(); return; }
+    this._warteschlange.push(f);
+  }
+
+  /**
+   * Aufgeschobene Kartenbefehle nachholen. Nur wenn die echte Karte noch
+   * steht: uebernimmt die Ersatzkarte, ist sie weg, und ein nachgeholtes
+   * flyTo wuerde die App mit einem Fehler anhalten.
+   */
+  #nachholen() {
+    const warten = this._warteschlange;
+    this._warteschlange = [];
+    if (!this.karte) return;
+    for (const f of warten) f();
   }
 
   themaSetzen(thema) {
@@ -215,6 +272,7 @@ export class Hauptkarte {
   setzePunkte(punkte) {
     this.punkte = (punkte || []).filter((p) => Number.isFinite(p.lat) && Number.isFinite(p.lon));
     if (this.ersatz) { this.ersatz.setzePunkte(this.punkte); return; }
+    if (!this.beruehrt) this.#aufPunkteFassen();
     this.zeichnen();
   }
 
@@ -280,7 +338,7 @@ export class Hauptkarte {
     for (const p of this.punkte) {
       if (!sicht.contains([p.lon, p.lat])) continue;
       const px = this.karte.project([p.lon, p.lat]);
-      const zelle = `${Math.floor(px.x / RASTER)}:${Math.floor(px.y / RASTER)}`;
+      const zelle = `${Math.floor(px.x / RASTER_X)}:${Math.floor(px.y / RASTER_Y)}`;
       if (!zellen.has(zelle)) zellen.set(zelle, []);
       zellen.get(zelle).push({ ...p, px });
     }
@@ -293,9 +351,7 @@ export class Hauptkarte {
       aussen:
       for (let i = 0; i < gruppen.length; i++) {
         for (let k = i + 1; k < gruppen.length; k++) {
-          const a = mitte(gruppen[i]);
-          const b = mitte(gruppen[k]);
-          if (Math.hypot(a.x - b.x, a.y - b.y) < RASTER * 0.8) {
+          if (naehe(mitte(gruppen[i]), mitte(gruppen[k])) < 1) {
             gruppen[i] = gruppen[i].concat(gruppen[k]);
             gruppen.splice(k, 1);
             wieder = true;
@@ -311,8 +367,8 @@ export class Hauptkarte {
       if (gruppe.length === 1 || gewaehltDrin) {
         const einzeln = gewaehltDrin ? [gewaehltDrin] : gruppe;
         const rest = gewaehltDrin ? gruppe.filter((p) => p !== gewaehltDrin) : [];
-        for (const p of einzeln) this.#fotoMarker(p);
-        if (rest.length === 1) this.#fotoMarker(rest[0]);
+        for (const p of einzeln) this.#truckMarker(p);
+        if (rest.length === 1) this.#truckMarker(rest[0]);
         else if (rest.length > 1) this.#haufen(rest);
       } else {
         this.#haufen(gruppe);
@@ -320,18 +376,21 @@ export class Hauptkarte {
     }
   }
 
-  #fotoMarker(p) {
-    const pin = h('div', { class: 'marker-pin' },
-      p.foto
-        ? h('img', { src: p.foto, alt: '', loading: 'lazy', decoding: 'async' })
-        : h('div', { class: 'marker-pin-leer' })
-    );
+  /**
+   * Ein Truck auf der Karte. Statt eines Bildpunktes steht der Name da:
+   * ein graues Kreislein sagt niemandem, was dort kocht.
+   */
+  #truckMarker(p) {
     const el = h('button', {
-      class: 'marker', type: 'button',
-      'aria-label': `${p.name}${p.offen ? ', offen' : ''}`,
+      class: `marker${p.offen ? ' ist-offen' : ''}`, type: 'button',
+      'aria-label': `${p.name}${p.offen ? ', offen' : ', geschlossen'}`,
       'aria-current': p.id === this.gewaehlt ? 'true' : null,
       onclick: (e) => { e.stopPropagation(); this.aufTruck(p.id); }
-    }, pin, p.offen ? h('span', { class: 'marker-offen', 'aria-hidden': 'true' }) : null);
+    },
+      p.offen ? h('span', { class: 'marker-punkt', 'aria-hidden': 'true' }) : null,
+      p.foto ? h('img', { class: 'marker-bild', src: p.foto, alt: '', loading: 'lazy', decoding: 'async' }) : null,
+      h('span', { class: 'marker-name', text: p.name })
+    );
 
     this.marker.push(
       new maplibregl.Marker({ element: el, anchor: 'center' })
@@ -431,10 +490,11 @@ export function miniKarte(halter, { lat, lon, thema = 'hell', zoom = 14.5, foto 
   karte.on('styledata', () => clearTimeout(uhr));
   karte.on('load', () => {
     clearTimeout(uhr);
-    const pin = h('div', { class: 'marker-pin' },
-      foto ? h('img', { src: foto, alt: '' }) : h('div', { class: 'marker-pin-leer' })
+    // Auf der Truck-Seite ist klar, wer da steht: ein Punkt genuegt.
+    const pin = h('div', { class: 'steh-punkt' },
+      foto ? h('img', { src: foto, alt: '' }) : null
     );
-    new maplibregl.Marker({ element: h('div', { class: 'marker' }, pin), anchor: 'center' })
+    new maplibregl.Marker({ element: pin, anchor: 'center' })
       .setLngLat([lon, lat]).addTo(karte);
   });
   return karte;
@@ -460,7 +520,7 @@ export function wahlKarte(halter, { lat, lon, thema = 'hell', aufWahl }) {
   const setzen = (ort) => {
     if (marker) marker.remove();
     marker = new maplibregl.Marker({
-      element: h('div', { class: 'marker' }, h('div', { class: 'marker-pin' }, h('div', { class: 'marker-pin-leer' }))),
+      element: h('div', { class: 'steh-punkt' }),
       anchor: 'center'
     }).setLngLat([ort.lon, ort.lat]).addTo(karte);
     aufWahl(ort);

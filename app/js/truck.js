@@ -580,7 +580,7 @@ function linkBlock(truck) {
 function fotoFeld(ctx, truck) {
   const bild = h('img', { alt: '', hidden: !truck.foto });
   if (truck.foto) bild.src = truck.foto;
-  const leer = h('div', { class: 'truck-foto-leer', hidden: !!truck.foto });
+  const leer = h('div', { class: 'foto-leer', hidden: !!truck.foto });
   const vorschau = h('div', { class: 'foto-vorschau' }, bild, leer);
 
   const fehlerEl = h('p', { class: 'feld-fehler' });

@@ -85,9 +85,6 @@ export async function ansichtEntdecken(ctx) {
 
   const wurzel = h('div', { class: 'block' });
 
-  // Standort-Zeile
-  wurzel.append(standortZeile(ctx, ort));
-
   if (!mitStandort.length) {
     wurzel.append(leerZustand(
       'Heute steht kein Truck',
@@ -121,8 +118,8 @@ export async function ansichtEntdecken(ctx) {
   const zaehler = h('p', { class: 'klein gedimmt' });
   const listeHalter = h('div', { class: 'block', style: 'gap:0' });
 
-  // Suche und Filter erst, wenn es genug Trucks gibt. Bei dreien waere das
-  // nur Ballast.
+  // Suche erst, wenn es genug Trucks gibt. Bei dreien waere sie nur Ballast.
+  // Die Filterzeile steht immer, denn der Standort gehoert hinein.
   const suchbar = mitStandort.length >= 6;
   const feld = h('input', {
     class: 'feld', type: 'search', value: filter.text,
@@ -136,8 +133,19 @@ export async function ansichtEntdecken(ctx) {
     'aria-pressed': aktiv ? 'true' : 'false', onclick: aufKlick
   }, text);
 
+  // Der Standort steht zuvorderst: ohne ihn stimmt keine Reihenfolge.
+  const standortChip = () => {
+    const el = chip(ort ? ort.name || 'Mein Standort' : 'In der Nähe', !!ort,
+      () => standortFenster(ctx));
+    el.prepend(zeichen('standort', 15));
+    el.classList.add('chip-bild');
+    el.setAttribute('aria-pressed', 'false');
+    return el;
+  };
+
   const chipsZeichnen = () => {
     chips.replaceChildren(
+      standortChip(),
       chip('Jetzt offen', filter.nurOffen, () => {
         filter.nurOffen = !filter.nurOffen; chipsZeichnen(); zeichneListe();
       }),
@@ -213,10 +221,10 @@ export async function ansichtEntdecken(ctx) {
   wurzel.append(h('div', { class: 'block', style: 'gap:4px' }, titelZeile, zaehler));
   if (suchbar) {
     wurzel.append(h('div', { class: 'such-zeile' }, h('span', { class: 'such-bild' }, zeichen('suchen', 17)), feld));
-    wurzel.append(chips);
-    chipsZeichnen();
-    requestAnimationFrame(randSetzen);
   }
+  wurzel.append(chips);
+  chipsZeichnen();
+  requestAnimationFrame(randSetzen);
   wurzel.append(listeHalter);
   zeichneListe();
 
@@ -228,6 +236,18 @@ export async function ansichtEntdecken(ctx) {
     el: wurzel,
     kartenPunkte: mitStandort.filter(passt).map(kartenPunkt)
   };
+}
+
+/**
+ * Nur der Ort aus einer Adresse: "Baustelle Zug Nord, Industriestrasse 14,
+ * 6300 Zug" wird zu "Zug". In der Liste zaehlt, in welcher Gemeinde ein
+ * Truck steht, die Strasse steht auf seiner Seite.
+ */
+function ortKurz(adresse) {
+  if (!adresse) return null;
+  const teil = String(adresse).split(',').map((t) => t.trim()).filter(Boolean).pop();
+  if (!teil) return null;
+  return teil.replace(/^\d{4}\s+/, '') || null;
 }
 
 /** Merken und Teilen auf der Truck-Seite. */
@@ -292,7 +312,8 @@ function truckReihe(e, ctx) {
   const bis = plan ? `bis ${plan.bis}` : '';
   const stueck = [
     truck.kueche,
-    meter !== null ? distanzText(meter) : null
+    meter !== null ? distanzText(meter) : null,
+    ortKurz(plan?.adresse)
   ].filter(Boolean);
 
   return h('button', {
@@ -303,11 +324,12 @@ function truckReihe(e, ctx) {
     onmouseenter: () => ctx.karteWaehlen?.(truck.id),
     onmouseleave: () => ctx.karteWaehlen?.(null)
   },
-    h('div', { class: 'truck-foto' },
-      truck.foto
-        ? h('img', { src: truck.foto, alt: '', loading: 'lazy', decoding: 'async' })
-        : h('div', { class: 'truck-foto-leer' })
-    ),
+    // Ohne Foto steht hier nichts. Ein graues Kaestchen als Ersatz sieht
+    // nach einem Fehler aus und sagt ueber den Truck nichts.
+    truck.foto
+      ? h('div', { class: 'truck-foto' },
+        h('img', { src: truck.foto, alt: '', loading: 'lazy', decoding: 'async' }))
+      : null,
     h('div', { class: 'truck-text' },
       h('div', { class: 'truck-kopf' },
         h('span', { class: 'truck-name kappen', text: truck.name })
@@ -330,18 +352,6 @@ function truckReihe(e, ctx) {
 }
 
 /* ---------- Standort ---------- */
-
-function standortZeile(ctx, ort) {
-  const text = ort ? ort.name || 'Mein Standort' : 'Standort nicht gesetzt';
-  return h('div', { class: 'feldkarte' },
-    reihe({
-      titel: text,
-      text: ort ? 'Liste und Karte richten sich nach diesem Ort' : 'Für Distanzen und die Reihenfolge',
-      pfeil: true,
-      aufKlick: () => standortFenster(ctx)
-    })
-  );
-}
 
 export function standortFenster(ctx) {
   const { zustand } = ctx;
@@ -489,21 +499,22 @@ export async function ansichtTruck(ctx, truckId) {
 
   const wurzel = h('div', { class: 'block' });
 
-  // Foto
-  wurzel.append(
-    h('div', { class: 'held' },
-      truck.foto
-        ? h('img', { class: 'held-foto', src: truck.foto, alt: `Foto von ${truck.name}` })
-        : h('div', { class: 'held-leer' })
-    )
-  );
+  // Foto, wenn es eines gibt. Sonst faengt die Seite mit dem Namen an.
+  if (truck.foto) {
+    wurzel.append(
+      h('div', { class: 'held' },
+        h('img', { class: 'held-foto', src: truck.foto, alt: `Foto von ${truck.name}` })
+      )
+    );
+  }
 
   // Kopf
   wurzel.append(
     h('div', { class: 'block', style: 'gap:6px' },
       h('h1', { class: 't1', text: truck.name }),
       h('div', { class: 'truck-zeile' },
-        [truck.kueche, meter !== null ? distanzText(meter) : null, bewertungText(bewertungen)]
+        [truck.kueche, meter !== null ? distanzText(meter) : null, ortKurz(plan?.adresse),
+          bewertungText(bewertungen)]
           .filter(Boolean)
           .map((s, i) => [i ? h('span', { class: 'trenn', text: '·' }) : null, h('span', { text: s })])
       ),
@@ -514,15 +525,16 @@ export async function ansichtTruck(ctx, truckId) {
         plan?.ausverkauft ? h('span', { class: 'marke marke-rot', text: 'Ausverkauft' }) : null,
         !truck.vorbestellung ? h('span', { class: 'marke', text: 'Keine Vorbestellung' }) : null
       ),
-      truck.beschreibung ? h('p', { class: 'gedimmt', text: truck.beschreibung }) : null,
-      truckKnoepfe(truck)
+      truck.beschreibung ? h('p', { class: 'gedimmt', text: truck.beschreibung }) : null
     )
   );
 
-  // Standort
+  // Standort. Steht auf der Seite erst nach dem Menu: zuerst will man
+  // wissen, was es gibt, dann wo man es holt.
+  const standortHalter = h('div', { class: 'block', style: 'gap:0' });
   if (plan) {
     const kartenHalter = h('div', { class: 'mini-karte' });
-    wurzel.append(
+    standortHalter.append(
       h('div', { class: 'block', style: 'gap:8px' },
         h('h2', { class: 't3', text: 'Standort heute' }),
         kartenHalter,
@@ -543,7 +555,7 @@ export async function ansichtTruck(ctx, truckId) {
       lat: plan.lat, lon: plan.lon, thema: ctx.thema(), foto: truck.foto
     }));
   } else if (naechster) {
-    wurzel.append(h('div', { class: 'feldkarte' },
+    standortHalter.append(h('div', { class: 'feldkarte' },
       reihe({ titel: `Nächster Standort ${tagName(naechster.tag)}`, text: `${naechster.adresse} · ${naechster.von} bis ${naechster.bis}` })
     ));
   }
@@ -635,6 +647,7 @@ export async function ansichtTruck(ctx, truckId) {
     neuRechnen();
   }
   wurzel.append(menuBlock);
+  wurzel.append(standortHalter);
 
   // Angaben
   const angaben = h('div', { class: 'feldkarte' });
@@ -661,6 +674,10 @@ export async function ansichtTruck(ctx, truckId) {
 
   // Bewertungen
   wurzel.append(await bewertungsBlock(ctx, truck, bewertungen));
+
+  // Merken und Teilen zuletzt: wer die Seite oeffnet, will zuerst wissen,
+  // was es gibt und wo der Truck steht.
+  wurzel.append(truckKnoepfe(truck));
 
   return {
     art: 'seite',
@@ -827,7 +844,7 @@ export async function ansichtWarenkorb(ctx) {
         h('div', { class: 'menu-posten' },
           h('div', { class: 'menu-posten-text' },
             h('div', { style: 'font-weight:560', text: p.name }),
-            h('div', { class: 'klein gedimmt zahl', text: `${chf(p.preis)} je Stück` })
+            h('div', { class: 'klein gedimmt zahl', text: `à ${chf(p.preis)}` })
           ),
           h('div', { class: 'mengen' }, minus, anzahlEl, plus),
           h('div', { class: 'zahl', style: 'min-width:92px;text-align:right;font-weight:560', text: chf(p.preis * menge) })

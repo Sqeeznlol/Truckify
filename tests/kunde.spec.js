@@ -26,6 +26,38 @@ test.describe('Kundenablauf', () => {
     expect(fehler, `Fehler in der Konsole: ${fehler.join(' | ')}`).toHaveLength(0);
   });
 
+  test('Die Karte zeigt die Trucks mit Namen, nicht das ganze Land', async ({ page }) => {
+    await startseite(page);
+    const marker = page.locator('.marker, .haufen').first();
+    await expect(marker).toBeVisible({ timeout: 15000 });
+
+    // Mindestens ein Truck steht mit seinem Namen auf der Karte.
+    const namen = await page.locator('.marker .marker-name').allTextContents();
+    const listeNamen = await page.locator('.truck-reihe .truck-name').allTextContents();
+    expect(namen.length + await page.locator('.haufen').count()).toBeGreaterThan(0);
+    for (const n of namen) expect(listeNamen.map((x) => x.trim())).toContain(n.trim());
+
+    // Alle Marker liegen im Bild, nichts haengt am Rand heraus.
+    const feld = await page.locator('#karte').boundingBox();
+    for (const m of await page.locator('.marker, .haufen').all()) {
+      const r = await m.boundingBox();
+      if (!r) continue;
+      expect(r.x).toBeGreaterThanOrEqual(feld.x - 1);
+      expect(r.x + r.width).toBeLessThanOrEqual(feld.x + feld.width + 1);
+      expect(r.y).toBeGreaterThanOrEqual(feld.y - 1);
+    }
+  });
+
+  test('Ohne Foto steht kein Platzhalter', async ({ page }) => {
+    await startseite(page);
+    // Die Beispiel-Trucks haben kein Foto. Dann steht in der Liste auch
+    // kein graues Kaestchen, das nach einem Fehler aussieht.
+    await expect(page.locator('.truck-reihe .truck-foto')).toHaveCount(0);
+    await page.locator('.truck-reihe').first().click();
+    await expect(page.locator('h1.t1')).toBeVisible();
+    await expect(page.locator('.held')).toHaveCount(0);
+  });
+
   test('Truck-Seite zeigt Tagesmenü und Standort', async ({ page }) => {
     await startseite(page);
     const name = await page.locator('.truck-reihe .truck-name').first().textContent();
@@ -123,14 +155,14 @@ test.describe('Kundenablauf', () => {
 
   test('Standort über Ortssuche setzen', async ({ page }) => {
     await startseite(page);
-    await page.locator('.feldkarte .reihe', { hasText: 'Standort' }).first().click();
+    await page.locator('.chip', { hasText: 'In der Nähe' }).first().click();
     await expect(page.getByRole('dialog')).toBeVisible();
     await page.locator('#fenster-halter input[type="search"]').fill('Zug');
     await expect(page.locator('#fenster-halter .reihe', { hasText: 'Zug' }).first()).toBeVisible({ timeout: 10000 });
     await page.locator('#fenster-halter .reihe', { hasText: 'Zug' }).first().click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
     await expect(page.getByRole('heading', { name: 'In der Nähe' })).toBeVisible();
-    await expect(page.locator('.truck-zeile').first()).toContainText(/km|\sm$|\sm\s/);
+    await expect(page.locator('.truck-zeile').first()).toContainText(/\d+[,.]?\d*\s(m|km)/);
   });
 
   test('Hell und dunkel lassen sich umschalten', async ({ page }) => {

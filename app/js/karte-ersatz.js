@@ -67,6 +67,10 @@ const STUFE = (pop) =>
 // Naeher als etwa 50 Kilometer Bildbreite gibt diese Karte nichts mehr her:
 // sie kennt keine Strassen. Ein leeres Bild waere schlechter als keines.
 const SK_MAX = 8;
+// Beim Einpassen hoert es frueher auf: diese Karte kennt keine Strassen,
+// darum bleibt sie auf Regionsgroesse (rund 40 Kilometer Bildbreite).
+// Naeher stuenden die Trucks auf einer leeren Flaeche.
+const SK_AUTO = 3.2;
 const NS = 'http://www.w3.org/2000/svg';
 const s = (name, attr = {}) => {
   const el = document.createElementNS(NS, name);
@@ -137,9 +141,32 @@ export function ersatzKarte(halter, { aufTruck, aufOrt, aufLeer } = {}) {
     an.cy = Math.min(HOCH + 120, Math.max(-120, an.cy));
   };
 
+  /**
+   * Ausschnitt setzen, solange niemand geschoben hat: auf die Trucks, wenn
+   * welche da sind, sonst auf das ganze Land. Wer die App oeffnet, will
+   * sehen, wo Essen steht, und nicht die Schweiz von oben.
+   */
   const einpassen = () => {
-    an.sk = skMin();
-    mitteAuf(BREIT / 2, HOCH / 2);
+    const bs = punkte
+      .filter((t) => Number.isFinite(t.lat) && Number.isFinite(t.lon))
+      .map((t) => nachBild(t.lat, t.lon));
+    if (!bs.length) {
+      an.sk = skMin();
+      mitteAuf(BREIT / 2, HOCH / 2);
+      return;
+    }
+    const x0 = Math.min(...bs.map((b) => b.x));
+    const x1 = Math.max(...bs.map((b) => b.x));
+    const y0 = Math.min(...bs.map((b) => b.y));
+    const y1 = Math.max(...bs.map((b) => b.y));
+    const m = masse();
+    const p = polster(m);
+    const vb = Math.max(80, m.w - p.l - p.r);
+    const vh = Math.max(80, m.hh - p.o - p.u);
+    // Mindestspanne, damit ein einzelner Truck nicht ins Nichts fuehrt.
+    an.sk = Math.min(SK_AUTO, Math.max(skMin(),
+      Math.min(vb / Math.max(60, (x1 - x0) * 1.3), vh / Math.max(40, (y1 - y0) * 1.3))));
+    mitteAuf((x0 + x1) / 2, (y0 + y1) / 2);
   };
 
   const zuPx = (x, y, m) => ({ px: (x - an.cx) * an.sk + m.w / 2, py: (y - an.cy) * an.sk + m.hh / 2 });
@@ -159,13 +186,18 @@ export function ersatzKarte(halter, { aufTruck, aufOrt, aufLeer } = {}) {
 
   /* ---------- Zeichnen ---------- */
 
+  // Ein Truck auf der Karte traegt seinen Namen. Ein Kreislein ohne Namen
+  // sagt niemandem, was dort kocht.
   const truckKnopf = (p, px, py) => {
     const knopf = h('button', {
-      class: `ersatz-punkt${gewaehlt === p.id ? ' ist-gewaehlt' : ''}`,
-      type: 'button', title: p.name || '', 'aria-label': p.name || 'Truck',
+      class: `ersatz-punkt${gewaehlt === p.id ? ' ist-gewaehlt' : ''}${p.offen ? ' ist-offen' : ''}`,
+      type: 'button', title: p.name || '',
+      'aria-label': `${p.name || 'Truck'}${p.offen ? ', offen' : ', geschlossen'}`,
       style: `left:${px}px;top:${py}px`
     });
+    if (p.offen) knopf.append(h('span', { class: 'ersatz-punkt-offen', 'aria-hidden': 'true' }));
     if (p.foto) knopf.append(h('img', { src: p.foto, alt: '' }));
+    knopf.append(h('span', { class: 'ersatz-punkt-name', text: p.name || 'Truck' }));
     knopf.addEventListener('click', (e) => { e.stopPropagation(); aufTruck?.(p.id); });
     return knopf;
   };
@@ -187,13 +219,16 @@ export function ersatzKarte(halter, { aufTruck, aufOrt, aufLeer } = {}) {
 
     // Trucks zuerst: sie sind der Grund, warum jemand hinschaut.
     marker.replaceChildren();
-    const NAH = 46;
+    // Ein Schildchen ist breiter als hoch, darum wird waagrecht
+    // grosszuegiger zusammengefasst als senkrecht.
+    const NAH_X = 116;
+    const NAH_Y = 44;
     const gruppen = [];
     for (const t of punkte) {
       if (!Number.isFinite(t.lat) || !Number.isFinite(t.lon)) continue;
       const b = nachBild(t.lat, t.lon);
       const { px, py } = zuPx(b.x, b.y, m);
-      const g = gruppen.find((gr) => Math.hypot(gr.x - px, gr.y - py) < NAH);
+      const g = gruppen.find((gr) => Math.hypot((gr.x - px) / NAH_X, (gr.y - py) / NAH_Y) < 1);
       if (g) {
         g.liste.push({ p: t, px, py });
         g.x = g.liste.reduce((su, e) => su + e.px, 0) / g.liste.length;
@@ -205,17 +240,17 @@ export function ersatzKarte(halter, { aufTruck, aufOrt, aufLeer } = {}) {
     for (const { schluessel, x: mx, y: my, liste } of gruppen) {
       if (liste.length === 1) {
         marker.append(truckKnopf(liste[0].p, liste[0].px, liste[0].py));
-        nimm(liste[0].px - 20, liste[0].py - 20, liste[0].px + 20, liste[0].py + 20);
+        nimm(liste[0].px - 58, liste[0].py - 34, liste[0].px + 58, liste[0].py + 6);
         continue;
       }
       if (offenerHaufen === schluessel) {
-        const r = Math.max(32, liste.length * 7);
+        const r = Math.max(62, liste.length * 13);
         liste.forEach((e, i) => {
           const w = (i / liste.length) * 2 * Math.PI - Math.PI / 2;
           const ax = mx + Math.cos(w) * r;
           const ay = my + Math.sin(w) * r;
           marker.append(truckKnopf(e.p, ax, ay));
-          nimm(ax - 20, ay - 20, ax + 20, ay + 20);
+          nimm(ax - 58, ay - 34, ax + 58, ay + 6);
         });
         continue;
       }
@@ -410,6 +445,12 @@ export function ersatzKarte(halter, { aufTruck, aufOrt, aufLeer } = {}) {
   };
   aussen.append(h('div', { class: 'ersatz-zoomleiste' },
     zoomKnopf('+', 'Naeher', 1.9), zoomKnopf('−', 'Weiter weg', 1 / 1.9)));
+
+  // Woher die Karte kommt. GeoNames steht unter CC BY 4.0 und verlangt die
+  // Nennung, Natural Earth ist gemeinfrei und wird der Ehrlichkeit halber
+  // mitgenannt. Diese Zeile bleibt auf der Karte.
+  aussen.append(h('div', { class: 'ersatz-quelle' },
+    h('span', { text: 'Natural Earth · GeoNames (CC BY 4.0)' })));
 
   const beiGroesse = () => { if (beruehrt) an.sk = Math.max(an.sk, skMin()); plane(); };
   addEventListener('resize', beiGroesse);
