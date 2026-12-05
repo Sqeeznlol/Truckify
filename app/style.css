@@ -168,6 +168,23 @@ img { display: block; max-width: 100%; }
   min-height: 0; height: 100%;
 }
 
+/* Rollbalken: schmal und ruhig. Der Balken des Systems ist breit und
+   grau und zerschneidet die Flaechen. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--linie-stark) transparent;
+}
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb {
+  border-radius: 999px;
+  border: 3px solid transparent;
+  background: var(--linie-stark);
+  background-clip: content-box;
+}
+::-webkit-scrollbar-thumb:hover { background: var(--fg-3); background-clip: content-box; }
+::-webkit-scrollbar-corner { background: transparent; }
+
 /* ---------- Schaltflächen ---------- */
 
 .knopf {
