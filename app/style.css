@@ -248,6 +248,40 @@ select.feld { appearance: none; padding-right: 36px; cursor: pointer; }
 .feld-fehler { color: var(--rot); font-size: var(--klein); }
 .feld.ist-fehler { box-shadow: inset 0 0 0 1.5px var(--rot); }
 
+/* ---------- Suche und Filter ---------- */
+
+.such-zeile { position: relative; display: flex; align-items: center; }
+.such-zeile .feld { padding-left: 40px; }
+.such-bild {
+  position: absolute; left: 13px; display: flex; align-items: center;
+  color: var(--fg-3); pointer-events: none;
+}
+.such-zeile .feld::-webkit-search-cancel-button { appearance: none; }
+
+/* Waagrechte Reihe von Filtern. Faellt auf dem Handy unter den Finger,
+   darum scrollt sie seitwaerts statt umzubrechen. */
+.chips {
+  display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none;
+  padding: 2px 0;
+}
+.chips::-webkit-scrollbar { display: none; }
+.chip {
+  flex: 0 0 auto; min-height: 40px; padding: 0 15px;
+  border: 0; border-radius: 999px; cursor: pointer;
+  background: var(--bg-2); box-shadow: inset 0 0 0 1px var(--linie);
+  color: var(--fg-2); font: inherit; font-size: var(--klein); font-weight: 560;
+}
+.chip:hover { background: var(--bg-3); }
+.chip-an, .chip-an:hover {
+  background: var(--fg); color: var(--bg); box-shadow: none;
+}
+.chip:focus-visible { outline: 2px solid var(--blau); outline-offset: 2px; }
+body[data-art='handy'] .chip { min-height: var(--tipp); }
+
+/* Knopf, der einen eingeschalteten Zustand zeigt (Merken). */
+.knopf-an { background: var(--fg); color: var(--bg); box-shadow: none; }
+.knopf-an:hover { background: var(--fg); opacity: 0.88; }
+
 /* ---------- Marken und Abzeichen ---------- */
 
 .marke {
@@ -286,6 +320,14 @@ select.feld { appearance: none; padding-right: 36px; cursor: pointer; }
 .reihe-inhalt { flex: 1 1 auto; min-width: 0; }
 .reihe-pfeil { color: var(--fg-3); flex: 0 0 auto; }
 .reihe-pfeil svg { width: 16px; height: 16px; }
+
+/* Haken fuer eine getroffene Wahl. Ohne eigene Groesse zeichnet der
+   Browser das SVG riesig oder gar nicht. */
+.reihe-haken {
+  flex: 0 0 auto; display: flex; align-items: center;
+  color: var(--blau);
+}
+.reihe-haken svg { width: 20px; height: 20px; }
 
 /* ---------- Leerer Zustand ---------- */
 
@@ -598,7 +640,7 @@ body[data-art='handy'] #vollseite[hidden] { display: none; }
   background: var(--flaeche);
   box-shadow: 0 0.5px 0 var(--linie);
 }
-.seiten-kopf .titel { flex: 1 1 auto; min-width: 0; font-size: var(--t4); font-weight: 600; }
+.seiten-kopf .titel { flex: 1 1 auto; min-width: 0; margin: 0; font-size: var(--t4); font-weight: 600; letter-spacing: 0; }
 .seiten-rumpf {
   flex: 1 1 auto; min-height: 0; overflow-y: auto;
   padding: var(--pad);

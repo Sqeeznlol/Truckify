@@ -152,6 +152,8 @@ const ctx = {
   nachAnzeige: (f) => nachAnzeigeListe.push(f),
   neuZeichnen: () => zeichnen(router.jetzt()),
   karteWaehlen: (id) => karte?.waehle(id),
+  kartePunkte: (punkte) => karte?.setzePunkte(punkte),
+  blattGross: () => { if (zustand.get().art === 'handy') blattStufe('gross'); },
   karteFliegen: (ort) => karte?.flieg(ort),
   ortAufKarteWaehlen: () => {
     karte?.ortWaehlenStarten();
@@ -257,16 +259,29 @@ async function zeichnen(route) {
   document.body.dataset.breit = breit ? 'ja' : 'nein';
   document.body.dataset.voll = voll ? 'ja' : 'nein';
 
-  const kopf = (titel, zurueck) => seitenKopf({
-    titel,
+  const kopf = (wahl, zurueck) => seitenKopf({
+    titel: wahl.titel,
+    alsTitel: wahl.kopfTitel,
     zurueck: zurueck ? () => router.zurueck() : null,
     werkzeuge: null
   });
 
+  // Steht der gleiche Titel in der Kopfzeile und noch einmal als Überschrift,
+  // sieht das doppelt aus. Auf dem Handy traegt die Kopfzeile den Titel, auf
+  // dem Desktop die Überschrift ueber dem Inhalt.
+  const doppeltWeg = (el, titel, wer) => {
+    const t = el.firstElementChild;
+    const doppelt = t && t.tagName === 'H1' &&
+      t.textContent.trim() === String(titel || '').trim();
+    if (!doppelt) return { titel, kopfTitel: false };
+    if (wer === 'handy') { t.remove(); return { titel, kopfTitel: true }; }
+    return { titel: '', kopfTitel: false };
+  };
+
   if (breit) {
     breitseite.hidden = false;
     setzeKinder(breitseite,
-      kopf(ansicht.titel, true),
+      kopf(doppeltWeg(ansicht.el, ansicht.titel, 'desktop'), true),
       h('div', { class: 'breit-rumpf' }, h('div', { class: 'breit-innen' }, ansicht.el))
     );
     breitseite.querySelector('.breit-rumpf').scrollTop = 0;
@@ -279,7 +294,7 @@ async function zeichnen(route) {
     } else {
       vollseite.hidden = false;
       setzeKinder(vollseite,
-        kopf(ansicht.titel, ansicht.zurueck),
+        kopf(doppeltWeg(ansicht.el, ansicht.titel, 'handy'), ansicht.zurueck),
         h('div', { class: 'seiten-rumpf' }, ansicht.el)
       );
       vollseite.querySelector('.seiten-rumpf').scrollTop = 0;
@@ -299,7 +314,7 @@ async function zeichnen(route) {
               onclick: () => { themaSetzen(zustand.get().thema === 'dunkel' ? 'hell' : 'dunkel'); ctx.neuZeichnen(); }
             }, zeichen(zustand.get().thema === 'dunkel' ? 'sonne' : 'mond'))
           )
-        : kopf(ansicht.titel, ansicht.zurueck),
+        : kopf(doppeltWeg(ansicht.el, ansicht.titel, 'handy'), ansicht.zurueck),
       h('div', { class: 'seiten-rumpf' }, ansicht.el),
       ansicht.art === 'entdecken' && route.name === 'start' ? desktopLeiste() : null
     );

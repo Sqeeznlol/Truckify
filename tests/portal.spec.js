@@ -118,13 +118,22 @@ test.describe('Truck-Portal', () => {
     await page.goto('/index.html#/bestellungen');
     await expect(page.getByText('Bereit').first()).toBeVisible();
   });
+
+  test('Der eigene Link steht im Portal', async ({ page }) => {
+    await alsTruck(page);
+    await page.getByRole('tab', { name: 'Profil' }).click();
+    await expect(page.getByRole('heading', { name: 'Dein Link' })).toBeVisible({ timeout: 15000 });
+    const link = await page.locator('.feldkarte', { hasText: '#/truck/' }).first().innerText();
+    expect(link).toContain('#/truck/');
+    await expect(page.getByRole('button', { name: 'Kopieren' })).toBeVisible();
+  });
 });
 
 test.describe('Verwaltung', () => {
   test('Anmelden, Plätze und Trucks sehen', async ({ page }) => {
     await page.goto('/index.html#/admin');
     await page.getByRole('button', { name: 'Als Betreiber anmelden' }).click();
-    await expect(page.locator('h1.t1')).toHaveText('Verwaltung');
+    await expect(page.getByRole('heading', { name: 'Verwaltung', level: 1 })).toBeVisible();
     await expect(page.locator('.feldkarte .reihe:visible').first()).toBeVisible();
 
     await page.getByRole('tab', { name: 'Trucks' }).click();

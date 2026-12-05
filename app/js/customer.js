@@ -3,10 +3,11 @@
 import {
   h, $, $$, esc, chf, datum, uhr, isoTag, tagName, relativ, distanz, distanzText, gehzeit,
   istOffen, zeitAmTag, zeichen, seitenKopf, leerZustand, reihe, meldung, fenster, frage,
-  ablage, begrenzen
+  ablage, begrenzen, teilen, appUrl
 } from './core.js';
 import { daten, mitDatenbank, STATUS_TEXT, OFFENE_STATUS, MAX_OFFEN } from './data.js';
 import { pushSchalter } from './push.js';
+import { installBlock } from './install.js';
 import { schutzPruefen } from './schutz.js';
 import { miniKarte, routeUrl, SCHWEIZ } from './map.js';
 import { konfig, impressumVollstaendig } from './konfig.js';
@@ -36,7 +37,28 @@ export const korb = {
   }
 };
 
+/* ---------- Gemerkte Trucks ---------- */
+
+export const merk = {
+  liste() {
+    const l = ablage.lies('merk', []);
+    return Array.isArray(l) ? l : [];
+  },
+  hat(id) { return merk.liste().includes(id); },
+  um(id) {
+    const l = merk.liste();
+    const neu = l.includes(id) ? l.filter((x) => x !== id) : [...l, id];
+    ablage.schreib('merk', neu);
+    return neu.includes(id);
+  }
+};
+
 /* ---------- Entdecken ---------- */
+
+// Suche und Filter ueberleben das Neuzeichnen, etwa wenn ein Live-Update
+// kommt. Sonst waere der Text nach jeder Aenderung wieder weg.
+const filter = { text: '', nurOffen: false, kueche: '' };
+
 
 export async function ansichtEntdecken(ctx) {
   const { zustand, router } = ctx;
@@ -59,8 +81,6 @@ export async function ansichtEntdecken(ctx) {
   });
 
   const mitStandort = mitWeg.filter((e) => e.plan);
-  const nah = ort ? mitStandort.filter((e) => e.meter !== null && e.meter <= NAH) : mitStandort;
-  const weit = ort ? mitStandort.filter((e) => e.meter === null || e.meter > NAH) : [];
 
   const wurzel = h('div', { class: 'block' });
 
@@ -76,50 +96,176 @@ export async function ansichtEntdecken(ctx) {
         onclick: () => ctx.router.geh('portal')
       }, 'Ich habe einen Truck')
     ));
-  } else {
-    const offenAnzahl = nah.filter((e) => e.offen).length;
-    wurzel.append(
-      h('div', { class: 'block', style: 'gap:4px' },
-        h('h2', { class: 't2', text: ort ? 'In der Nähe' : 'Heute unterwegs' }),
-        h('p', { class: 'klein gedimmt' },
-          `${nah.length} ${nah.length === 1 ? 'Truck' : 'Trucks'}`,
-          offenAnzahl ? ` · ${offenAnzahl} jetzt offen` : null
-        )
-      )
-    );
-    wurzel.append(truckListe(nah, ctx));
-
-    if (weit.length) {
-      wurzel.append(h('div', { class: 'block', style: 'gap:4px;margin-top:20px' },
-        h('h2', { class: 't3', text: 'Weiter weg' }),
-        h('p', { class: 'klein gedimmt', text: `mehr als ${Math.round(NAH / 1000)} km entfernt` })
-      ));
-      wurzel.append(truckListe(weit, ctx));
-    }
+    korbBalken(wurzel, router);
+    return {
+      art: 'entdecken', titel: 'Truckify', el: wurzel, kartenPunkte: []
+    };
   }
 
-  const k = korb.lies();
-  if (k) {
-    const t = eintraege.find((e) => e.truck.id === k.truckId);
-    wurzel.append(
-      h('div', { class: 'korb-balken' },
+  const kuechen = [...new Set(mitStandort.map((e) => e.truck.kueche).filter(Boolean))]
+    .sort((a, b) => a.localeCompare(b, 'de-CH'));
+  if (filter.kueche && !kuechen.includes(filter.kueche)) filter.kueche = '';
+
+  const passt = (e) => {
+    if (filter.nurOffen && !e.offen) return false;
+    if (filter.kueche && e.truck.kueche !== filter.kueche) return false;
+    const t = filter.text.trim().toLowerCase();
+    if (!t) return true;
+    const heu = [e.truck.name, e.truck.kueche, ...e.menuVorschau.map((m) => m.name)]
+      .join(' ').toLowerCase();
+    return t.split(/\s+/).every((w) => heu.includes(w));
+  };
+
+  const titelZeile = h('h2', { class: 't2', text: ort ? 'In der Nähe' : 'Heute unterwegs' });
+  const zaehler = h('p', { class: 'klein gedimmt' });
+  const listeHalter = h('div', { class: 'block', style: 'gap:0' });
+
+  // Suche und Filter erst, wenn es genug Trucks gibt. Bei dreien waere das
+  // nur Ballast.
+  const suchbar = mitStandort.length >= 6;
+  const feld = h('input', {
+    class: 'feld', type: 'search', value: filter.text,
+    placeholder: 'Truck, Küche oder Gericht', autocomplete: 'off',
+    'aria-label': 'Trucks durchsuchen'
+  });
+  const chips = h('div', { class: 'chips' });
+
+  const chip = (text, aktiv, aufKlick) => h('button', {
+    class: `chip${aktiv ? ' chip-an' : ''}`, type: 'button',
+    'aria-pressed': aktiv ? 'true' : 'false', onclick: aufKlick
+  }, text);
+
+  const chipsZeichnen = () => {
+    chips.replaceChildren(
+      chip('Jetzt offen', filter.nurOffen, () => {
+        filter.nurOffen = !filter.nurOffen; chipsZeichnen(); zeichneListe();
+      }),
+      ...kuechen.map((k) => chip(k, filter.kueche === k, () => {
+        filter.kueche = filter.kueche === k ? '' : k; chipsZeichnen(); zeichneListe();
+      }))
+    );
+  };
+
+  const abschnitt = (titel, text) => h('div', { class: 'block', style: 'gap:4px;margin:20px 0 10px' },
+    h('h2', { class: 't3', text: titel }),
+    text ? h('p', { class: 'klein gedimmt', text }) : null
+  );
+
+  function zeichneListe() {
+    const sichtbar = mitStandort.filter(passt);
+    const gem = sichtbar.filter((e) => merk.hat(e.truck.id));
+    const andere = sichtbar.filter((e) => !merk.hat(e.truck.id));
+    const nah = ort ? andere.filter((e) => e.meter !== null && e.meter <= NAH) : andere;
+    const weit = ort ? andere.filter((e) => e.meter === null || e.meter > NAH) : [];
+    const offenAnzahl = sichtbar.filter((e) => e.offen).length;
+
+    zaehler.replaceChildren(document.createTextNode(
+      `${sichtbar.length} ${sichtbar.length === 1 ? 'Truck' : 'Trucks'}` +
+      (offenAnzahl ? ` · ${offenAnzahl} jetzt offen` : '')
+    ));
+
+    listeHalter.replaceChildren();
+    if (!sichtbar.length) {
+      listeHalter.append(leerZustand(
+        'Nichts gefunden',
+        'Andere Suche versuchen oder die Filter zurücksetzen.',
         h('button', {
-          class: 'knopf knopf-haupt', type: 'button',
-          onclick: () => router.geh('warenkorb')
-        }, `Warenkorb ansehen (${korb.anzahl()})`)
-      )
-    );
-    if (t) wurzel.querySelector('.korb-balken').before(h('div', { style: 'height:4px' }));
+          class: 'knopf knopf-rand', type: 'button',
+          onclick: () => {
+            filter.text = ''; filter.nurOffen = false; filter.kueche = '';
+            feld.value = ''; chipsZeichnen(); zeichneListe();
+          }
+        }, 'Filter zurücksetzen')
+      ));
+    } else {
+      if (gem.length) {
+        listeHalter.append(abschnitt('Gemerkt'));
+        listeHalter.append(truckListe(gem, ctx));
+        if (nah.length) listeHalter.append(abschnitt(ort ? 'In der Nähe' : 'Alle heute'));
+      }
+      listeHalter.append(truckListe(nah, ctx));
+      if (weit.length) {
+        listeHalter.append(abschnitt('Weiter weg', `mehr als ${Math.round(NAH / 1000)} km entfernt`));
+        listeHalter.append(truckListe(weit, ctx));
+      }
+    }
+
+    // Die Karte zeigt genau das, was in der Liste steht.
+    ctx.kartePunkte?.(sichtbar.map(kartenPunkt));
   }
+
+  feld.addEventListener('input', () => { filter.text = feld.value; zeichneListe(); });
+  // Auf dem Handy liegt das Blatt in der Mitte und scrollt nicht. Wer sucht,
+  // will die ganze Liste sehen, also geht es beim Antippen ganz hoch.
+  feld.addEventListener('focus', () => ctx.blattGross?.());
+
+  wurzel.append(h('div', { class: 'block', style: 'gap:4px' }, titelZeile, zaehler));
+  if (suchbar) {
+    wurzel.append(h('div', { class: 'such-zeile' }, h('span', { class: 'such-bild' }, zeichen('suchen', 17)), feld));
+    wurzel.append(chips);
+    chipsZeichnen();
+  }
+  wurzel.append(listeHalter);
+  zeichneListe();
+
+  korbBalken(wurzel, router);
 
   return {
     art: 'entdecken',
     titel: 'Truckify',
     el: wurzel,
-    kartenPunkte: mitStandort.map((e) => ({
-      id: e.truck.id, lat: e.plan.lat, lon: e.plan.lon,
-      name: e.truck.name, foto: e.truck.foto, offen: e.offen
-    }))
+    kartenPunkte: mitStandort.filter(passt).map(kartenPunkt)
+  };
+}
+
+/** Merken und Teilen auf der Truck-Seite. */
+function truckKnoepfe(truck) {
+  const url = appUrl(`truck/${truck.id}`);
+  const merken = h('button', { class: 'knopf knopf-rand', type: 'button', style: 'flex:1 1 0' });
+  const zeichneMerken = () => {
+    const an = merk.hat(truck.id);
+    merken.replaceChildren(document.createTextNode(an ? 'Gemerkt' : 'Merken'));
+    merken.setAttribute('aria-pressed', an ? 'true' : 'false');
+    merken.classList.toggle('knopf-an', an);
+  };
+  merken.addEventListener('click', () => {
+    const an = merk.um(truck.id);
+    zeichneMerken();
+    meldung(an ? 'Gemerkt' : 'Nicht mehr gemerkt');
+  });
+  zeichneMerken();
+
+  return h('div', { style: 'display:flex;gap:8px;margin-top:4px' },
+    merken,
+    h('button', {
+      class: 'knopf knopf-rand', type: 'button', style: 'flex:1 1 0',
+      onclick: () => teilen({
+        titel: truck.name,
+        text: `${truck.name} auf Truckify`,
+        url
+      })
+    }, 'Teilen')
+  );
+}
+
+/** Balken unten, solange etwas im Warenkorb liegt. */
+function korbBalken(wurzel, router) {
+  if (!korb.lies()) return;
+  wurzel.append(h('div', { style: 'height:4px' }));
+  wurzel.append(
+    h('div', { class: 'korb-balken' },
+      h('button', {
+        class: 'knopf knopf-haupt', type: 'button',
+        onclick: () => router.geh('warenkorb')
+      }, `Warenkorb ansehen (${korb.anzahl()})`)
+    )
+  );
+}
+
+function kartenPunkt(e) {
+  return {
+    id: e.truck.id, lat: e.plan.lat, lon: e.plan.lon,
+    name: e.truck.name, foto: e.truck.foto, offen: e.offen
   };
 }
 
@@ -346,7 +492,8 @@ export async function ansichtTruck(ctx, truckId) {
         plan?.ausverkauft ? h('span', { class: 'marke marke-rot', text: 'Ausverkauft' }) : null,
         !truck.vorbestellung ? h('span', { class: 'marke', text: 'Keine Vorbestellung' }) : null
       ),
-      truck.beschreibung ? h('p', { class: 'gedimmt', text: truck.beschreibung }) : null
+      truck.beschreibung ? h('p', { class: 'gedimmt', text: truck.beschreibung }) : null,
+      truckKnoepfe(truck)
     )
   );
 
@@ -985,7 +1132,7 @@ export async function ansichtProfil(ctx) {
   ]) {
     themaKarte.append(reihe({
       titel, text,
-      rechts: thema === wert ? h('span', { style: 'color:var(--blau)' }, zeichen('haken')) : null,
+      rechts: thema === wert ? h('span', { class: 'reihe-haken' }, zeichen('haken')) : null,
       aufKlick: () => { ctx.themaSetzen(wert); ctx.neuZeichnen(); }
     }));
   }
@@ -1020,6 +1167,9 @@ export async function ansichtProfil(ctx) {
     hinweis: 'Eine kurze Meldung, sobald eine Bestellung bereit ist. Sonst nichts.'
   });
   if (push) wurzel.append(push);
+
+  const install = installBlock();
+  if (install) wurzel.append(install);
 
   const rechtKarte = h('div', { class: 'feldkarte' });
   rechtKarte.append(reihe({ titel: 'Impressum', pfeil: true, aufKlick: () => ctx.router.geh('impressum') }));

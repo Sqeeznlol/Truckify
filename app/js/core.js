@@ -358,15 +358,45 @@ export function frage({ titel, text, jaText = 'Ja', neinText = 'Abbrechen', gefa
   });
 }
 
+/* ---------- Teilen ---------- */
+
+/** Volle Adresse zu einer Route der App, zum Weitergeben. */
+export function appUrl(hash) {
+  const basis = `${location.origin}${location.pathname.replace(/index\.html$/, '')}`;
+  return `${basis}#/${hash}`;
+}
+
+/**
+ * Teilt eine Adresse. Wo das Gerät nichts zum Teilen hat, landet sie in der
+ * Zwischenablage. Ein Abbruch durch den Nutzer ist kein Fehler.
+ */
+export async function teilen({ titel, text, url }) {
+  try {
+    if (navigator.share) { await navigator.share({ title: titel, text, url }); return 'geteilt'; }
+  } catch (e) {
+    if (e && e.name === 'AbortError') return 'abgebrochen';
+  }
+  try {
+    await navigator.clipboard.writeText(url);
+    meldung('Link kopiert');
+    return 'kopiert';
+  } catch {
+    meldung('Teilen hat nicht geklappt', 'fehler');
+    return 'fehler';
+  }
+}
+
 /* ---------- Gemeinsame Bausteine ---------- */
 
 /** Kopfzeile einer Ansicht: Zurück, Titel, Werkzeuge. */
-export function seitenKopf({ titel, zurueck, werkzeuge }) {
+export function seitenKopf({ titel, zurueck, werkzeuge, alsTitel }) {
   return h('div', { class: 'seiten-kopf' },
     zurueck
       ? h('button', { class: 'knopf-rund', type: 'button', 'aria-label': 'Zurück', onclick: zurueck }, zeichen('zurueck'))
       : null,
-    h('div', { class: 'titel kappen', text: titel || '' }),
+    // Traegt die Kopfzeile den einzigen Titel der Ansicht, ist sie auch die
+    // Überschrift. Sonst steht die Überschrift im Inhalt.
+    h(alsTitel ? 'h1' : 'div', { class: 'titel kappen', text: titel || '' }),
     werkzeuge || null
   );
 }

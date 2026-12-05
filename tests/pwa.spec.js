@@ -85,11 +85,11 @@ test.describe('Bereit für den Start', () => {
     await expect(sicht(page).getByText('Rechtliches')).toBeVisible({ timeout: 15000 });
 
     await sicht(page).locator('.reihe-titel', { hasText: /^Impressum$/ }).click();
-    await expect(sicht(page).locator('h1')).toHaveText('Impressum');
+    await expect(page.getByRole('heading', { name: 'Impressum', level: 1 })).toBeVisible();
     await expect(sicht(page).getByText('Verantwortlich')).toBeVisible();
 
     await page.goto('/index.html#/datenschutz');
-    await expect(sicht(page).locator('h1')).toHaveText('Datenschutz');
+    await expect(page.getByRole('heading', { name: 'Datenschutz', level: 1 })).toBeVisible();
     await expect(sicht(page).getByText('Kartenkacheln')).toBeVisible();
   });
 

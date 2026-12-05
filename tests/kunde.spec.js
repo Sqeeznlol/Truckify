@@ -121,7 +121,7 @@ test.describe('Kundenablauf', () => {
     await startseite(page);
     await page.locator('.feldkarte .reihe', { hasText: 'Standort' }).first().click();
     await expect(page.getByRole('dialog')).toBeVisible();
-    await page.locator('input[type="search"]').fill('Zug');
+    await page.locator('#fenster-halter input[type="search"]').fill('Zug');
     await expect(page.locator('#fenster-halter .reihe', { hasText: 'Zug' }).first()).toBeVisible({ timeout: 10000 });
     await page.locator('#fenster-halter .reihe', { hasText: 'Zug' }).first().click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -137,6 +137,49 @@ test.describe('Kundenablauf', () => {
     await expect(page.locator('html')).toHaveAttribute('data-thema', 'dunkel');
     await page.locator('.reihe', { hasText: 'Hell' }).click();
     await expect(page.locator('html')).toHaveAttribute('data-thema', 'hell');
+  });
+
+  test('Suche und Filter grenzen die Liste ein', async ({ page }) => {
+    await startseite(page);
+    const alle = await page.locator('.truck-reihe').count();
+    expect(alle).toBeGreaterThan(1);
+
+    await page.locator('input[aria-label="Trucks durchsuchen"]').fill('kaffee');
+    await expect(page.locator('.truck-reihe')).toHaveCount(1);
+    await expect(page.locator('.truck-reihe').first()).toContainText('Kaffeewagen');
+
+    await page.locator('input[aria-label="Trucks durchsuchen"]').fill('gibtsnicht');
+    await expect(page.locator('.truck-reihe')).toHaveCount(0);
+    const zurueck = page.getByRole('button', { name: 'Filter zurücksetzen' });
+    await zurueck.scrollIntoViewIfNeeded();
+    await zurueck.click();
+    await expect(page.locator('.truck-reihe')).toHaveCount(alle);
+
+    await page.getByRole('button', { name: 'Jetzt offen' }).click();
+    const offen = await page.locator('.truck-reihe').count();
+    expect(offen).toBeGreaterThan(0);
+    expect(offen).toBeLessThanOrEqual(alle);
+    await expect(page.locator('.marke-offen')).toHaveCount(offen);
+    await page.getByRole('button', { name: 'Jetzt offen' }).click();
+    await expect(page.locator('.truck-reihe')).toHaveCount(alle);
+  });
+
+  test('Merken schiebt den Truck in einen eigenen Abschnitt', async ({ page }) => {
+    await startseite(page);
+    const name = await page.locator('.truck-reihe .truck-name').first().innerText();
+    await page.locator('.truck-reihe').first().click();
+    await page.getByRole('button', { name: 'Merken' }).click();
+    await expect(page.getByRole('button', { name: 'Gemerkt' })).toBeVisible();
+
+    await page.goto('/index.html');
+    await expect(page.getByRole('heading', { name: 'Gemerkt' })).toBeVisible({ timeout: 15000 });
+    await expect(page.locator('.truck-reihe').first()).toContainText(name);
+
+    await page.locator('.truck-reihe').first().click();
+    await page.getByRole('button', { name: 'Gemerkt' }).click();
+    await page.goto('/index.html');
+    await expect(page.locator('.truck-reihe').first()).toBeVisible({ timeout: 15000 });
+    await expect(page.getByRole('heading', { name: 'Gemerkt' })).toHaveCount(0);
   });
 
   test('Rechtliche Seiten sind erreichbar', async ({ page }) => {

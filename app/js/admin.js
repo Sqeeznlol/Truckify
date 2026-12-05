@@ -305,8 +305,8 @@ async function tabTrucks(ctx, rumpf) {
       text: [t.kueche, p ? `${p.adresse}` : 'heute kein Standort'].filter(Boolean).join(' · '),
       marke: t.ausgeblendet
         ? h('span', { class: 'marke marke-rot', text: 'Ausgeblendet' })
-        : t.geprueft ? h('span', { class: 'marke marke-offen', text: 'Geprüft' })
-          : h('span', { class: 'marke', text: 'Offen' }),
+        : t.geprueft ? h('span', { class: 'marke marke-blau', text: 'Geprüft' })
+          : h('span', { class: 'marke', text: 'Zu prüfen' }),
       pfeil: true,
       aufKlick: () => truckFenster(ctx, t)
     }));

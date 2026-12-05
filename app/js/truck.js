@@ -2,7 +2,7 @@
 
 import {
   h, chf, frankenText, zuRappen, uhr, datum, isoTag, tagName, relativ, zeichen,
-  leerZustand, reihe, meldung, fenster, frage, begrenzen
+  leerZustand, reihe, meldung, fenster, frage, begrenzen, teilen, appUrl
 } from './core.js';
 import { daten, mitDatenbank, STATUS_TEXT, OFFENE_STATUS, SPOT_ARTEN } from './data.js';
 import { emailAnmeldung, truckFehltKarte } from './anmeldung.js';
@@ -212,7 +212,7 @@ async function tabMenu(ctx, truck, rumpf) {
       karte.append(reihe({
         titel: p.name,
         text: `${chf(p.preis)}${p.verfuegbar ? '' : ' · nicht verfügbar'}`,
-        rechts: an ? h('span', { style: 'color:var(--blau)' }, zeichen('haken')) : null,
+        rechts: an ? h('span', { class: 'reihe-haken' }, zeichen('haken')) : null,
         aufKlick: async () => {
           const neu = an ? [...gewaehlt].filter((x) => x !== p.id) : [...gewaehlt, p.id];
           try { await daten.tagesmenuSetzen(truck.id, tag, neu); ctx.neuZeichnen(); }
@@ -402,7 +402,7 @@ function standortFenster(ctx, truck, tag, bestehend, spots, alleplaene) {
         karte.append(reihe({
           titel: s.adresse,
           text: `${SPOT_ARTEN[s.art] || s.art} · ${s.personen} Personen vor Ort${s.strom ? ' · Strom' : ''}`,
-          rechts: gewaehlterSpot === s.id ? h('span', { style: 'color:var(--blau)' }, zeichen('haken')) : null,
+          rechts: gewaehlterSpot === s.id ? h('span', { class: 'reihe-haken' }, zeichen('haken')) : null,
           aufKlick: () => { gewaehlterSpot = s.id; zeichnen(); }
         }));
       }
@@ -523,6 +523,8 @@ async function tabProfil(ctx, truck, rumpf) {
       h('div', { class: 'trenner', style: 'margin:8px 0' }),
       fotoBlock,
       h('div', { class: 'trenner', style: 'margin:8px 0' }),
+      linkBlock(truck),
+      h('div', { class: 'trenner', style: 'margin:8px 0' }),
       pushSchalter({
         titel: 'Meldungen',
         hinweis: 'Eine Meldung auf dieses Gerät, sobald eine neue Bestellung kommt.'
@@ -531,6 +533,34 @@ async function tabProfil(ctx, truck, rumpf) {
         class: 'knopf knopf-rand knopf-breit', type: 'button',
         onclick: async () => { await daten.abmelden(); meldung('Abgemeldet'); ctx.router.geh('profil'); }
       }, 'Abmelden')
+    )
+  );
+}
+
+/**
+ * Der eigene Link. Damit kommt ein Gast direkt auf diesen Truck, ohne
+ * suchen zu muessen. Gedacht fuer die Scheibe am Wagen und fuer Social.
+ */
+function linkBlock(truck) {
+  const url = appUrl(`truck/${truck.id}`);
+  return h('div', { class: 'block', style: 'gap:8px' },
+    h('h2', { class: 't3', text: 'Dein Link' }),
+    h('p', { class: 'klein gedimmt', text: 'Führt direkt auf deine Seite mit Standort und Tagesmenü.' }),
+    h('div', { class: 'feldkarte', style: 'padding:12px 14px' },
+      h('div', { class: 'klein', style: 'word-break:break-all', text: url })
+    ),
+    h('div', { style: 'display:flex;gap:8px' },
+      h('button', {
+        class: 'knopf knopf-rand', type: 'button', style: 'flex:1 1 0',
+        onclick: () => teilen({ titel: truck.name, text: `${truck.name} auf Truckify`, url })
+      }, 'Teilen'),
+      h('button', {
+        class: 'knopf knopf-rand', type: 'button', style: 'flex:1 1 0',
+        onclick: async () => {
+          try { await navigator.clipboard.writeText(url); meldung('Link kopiert'); }
+          catch { meldung('Kopieren hat nicht geklappt', 'fehler'); }
+        }
+      }, 'Kopieren')
     )
   );
 }
