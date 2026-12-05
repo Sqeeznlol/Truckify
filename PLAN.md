@@ -64,7 +64,7 @@ Erfolg: Die App läuft unter der eigenen Adresse, ein Fremder kann ohne Konto be
 - [x] Schutz vor Missbrauch (Cloudflare Turnstile). `supabase/06_turnstile.sql`, Edge-Funktion `turnstile-pruefen`, im Browser `app/js/schutz.js`. Scharf erst, wenn im Vault `turnstile_an` auf `ja` steht.
 - [x] Plätze aus Baugesuchen halb automatisch erfassen. In der Verwaltung «Liste einlesen»: Zeilen einfügen, die App liest Adresse, Art, Personen und Strom und setzt den Punkt in die Ortsmitte. Genau macht ihn der Mensch danach auf der Karte.
 
-Geprüft am 05.12.2026: 90 Tests laufen durch, die Regeltests der Datenbank bestehen 26 von 26 auf Postgres 16. Screenshots von Meldungen und Liste einlesen auf 1440 px und 390 px, hell und dunkel, angeschaut. Echt verschickt oder echt geprüft wurde nichts: weder eine Push-Meldung noch ein Turnstile-Nachweis.
+Geprüft am 05.12.2026: 92 Tests laufen durch, die Regeltests der Datenbank bestehen 26 von 26 auf Postgres 16. Screenshots von Meldungen und Liste einlesen auf 1440 px und 390 px, hell und dunkel, angeschaut. Echt verschickt oder echt geprüft wurde nichts: weder eine Push-Meldung noch ein Turnstile-Nachweis.
 
 ## Was Julian selbst tun muss
 
@@ -86,6 +86,8 @@ Geprüft am 05.12.2026: 90 Tests laufen durch, die Regeltests der Datenbank best
 - 05.12.2026: `reports` hängt bewusst an keinem Fremdschlüssel und trägt den Truck-Namen als Kopie. Eine Meldung ist ein Beleg und soll den gemeldeten Truck überleben. Zwei Fremdschlüssel mit «set null» auf derselben Zeile gerieten sich beim Löschen eines Zugangs ausserdem in die Quere.
 - 05.12.2026: Die Hilfsfunktionen `ist_admin` und `ist_mein_truck` brauchen das Ausführungsrecht auch für `anon`, weil Regeln sie aufrufen, die für Gäste gelten. Ohne das sieht ein Gast keinen einzigen Truck.
 - 05.12.2026: Bestellpositionen stehen als `jsonb` in `orders`, nicht in einer eigenen Tabelle. Sie ändern sich nach dem Anlegen nie und werden ausschliesslich von `public.bestellen()` geschrieben.
+- 05.12.2026: Ein offenes Fenster blieb beim Wechsel der Ansicht stehen, etwa mit der Zurücktaste des Handys. Jetzt schliesst jedes Fenster bei `hashchange`. Sonst lag eine graue Fläche über der neuen Ansicht, und nichts liess sich mehr antippen.
+- 05.12.2026: `supabase/00_alles.sql` fasst alle SQL-Dateien zusammen, damit nur einmal eingefügt werden muss. Erzeugt mit `bash supabase/erzeugen.sh`, ein Test prüft, dass sie zu den einzelnen Dateien passt.
 - 05.12.2026: Push und Turnstile hängen beide an einem Eintrag im Vault. Fehlt er, läuft alles wie vorher. Das ist Absicht: eine halb eingerichtete Meldung darf nie eine Bestellung verhindern, und ein halb eingerichteter Schutz darf nie alle aussperren.
 - 05.12.2026: Der Ausloeser für Push nennt die Spalte `nummer`, nicht `abholnummer`. Der falsche Name fiel erst in den Regeltests auf, nicht beim Einspielen: plpgsql prüft Feldnamen erst beim Ausführen.
 - 05.12.2026: Freigaben für Turnstile schreibt allein die Edge-Funktion mit dem Dienstschlüssel. Der Browser hat auf `turnstile_frei` kein `insert`, sonst könnte er sich selbst freigeben.

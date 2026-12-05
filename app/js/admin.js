@@ -400,14 +400,31 @@ function startListe(beispiele) {
     ['Beispiel-Daten entfernt', beispiele === 0,
       'Keine Beispiele mehr', `${beispiele} Beispiel-Trucks sind noch da`]
   ];
-  return punkte.map(([titel, erfuellt, ja, nein]) => reihe({
-    titel,
-    text: erfuellt ? ja : nein,
-    marke: h('span', {
-      class: erfuellt ? 'marke marke-blau' : 'marke',
-      text: erfuellt ? 'Erledigt' : 'Offen'
-    })
-  }));
+  // Diese beiden sind freiwillig. Die App laeuft auch ohne sie.
+  const freiwillig = [
+    ['Meldungen', Boolean(konfig.push.vapidOeffentlich),
+      'Schlüssel eingetragen', 'Ohne Schlüssel keine Push-Meldungen'],
+    ['Schutz vor Missbrauch', Boolean(konfig.turnstile.sitekey),
+      'Turnstile eingerichtet', 'Ohne Turnstile bremst nur die Grenze von drei Bestellungen']
+  ];
+  return [
+    ...punkte.map(([titel, erfuellt, ja, nein]) => reihe({
+      titel,
+      text: erfuellt ? ja : nein,
+      marke: h('span', {
+        class: erfuellt ? 'marke marke-blau' : 'marke',
+        text: erfuellt ? 'Erledigt' : 'Offen'
+      })
+    })),
+    ...freiwillig.map(([titel, erfuellt, ja, nein]) => reihe({
+      titel,
+      text: erfuellt ? ja : nein,
+      marke: h('span', {
+        class: erfuellt ? 'marke marke-blau' : 'marke',
+        text: erfuellt ? 'Erledigt' : 'Freiwillig'
+      })
+    }))
+  ];
 }
 
 async function tabEinstellungen(ctx, rumpf) {

@@ -99,6 +99,22 @@ test.describe('Client passt zum SQL', () => {
     expect(namen.length).toBe(ausDb.size);
   });
 
+  test('Die Sammeldatei passt zu den einzelnen Dateien', () => {
+    const alles = lies('supabase/00_alles.sql');
+    const marke = '=== ab hier erzeugt ===\n';
+    const i = alles.indexOf(marke);
+    expect(i, 'Marke in 00_alles.sql gefunden').toBeGreaterThan(0);
+
+    const erwartet = [
+      '01_schema', '02_rls', '03_funktionen', '04_storage', '05_push', '06_turnstile'
+    ].map((n) => lies(`supabase/${n}.sql`)).join('');
+
+    expect(
+      alles.slice(i + marke.length),
+      'Sammeldatei ist veraltet. Neu erzeugen: bash supabase/erzeugen.sh'
+    ).toBe(erwartet);
+  });
+
   test('Die Grenze für offene Bestellungen ist in App und Datenbank gleich', () => {
     const basis = lies('app/js/data-basis.js');
     const ausApp = Number(basis.match(/MAX_OFFEN = (\d+)/)[1]);

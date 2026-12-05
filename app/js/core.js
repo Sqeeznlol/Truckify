@@ -315,6 +315,7 @@ export function fenster({ titel, rumpf, fuss, aufZu }) {
     halter.remove();
     document.body.style.overflow = '';
     removeEventListener('keydown', taste);
+    removeEventListener('hashchange', zu);
     if (aufZu) aufZu();
   };
   const taste = (e) => { if (e.key === 'Escape') zu(); };
@@ -331,6 +332,9 @@ export function fenster({ titel, rumpf, fuss, aufZu }) {
   document.body.append(halter);
   document.body.style.overflow = 'hidden';
   addEventListener('keydown', taste);
+  // Wechselt die Ansicht, etwa mit der Zuruecktaste des Handys, geht das
+  // Fenster zu. Sonst bliebe eine graue Flaeche ueber der neuen Ansicht.
+  addEventListener('hashchange', zu);
   const erstes = kasten.querySelector('input, select, textarea, button.knopf-haupt');
   if (erstes) setTimeout(() => erstes.focus(), 40);
   return zu;
