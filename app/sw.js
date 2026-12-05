@@ -1,6 +1,6 @@
 // Service Worker: App-Dateien aus dem Speicher, Kartenkacheln aus dem Netz.
 
-const VERSION = 'truckify-v11-3';
+const VERSION = 'truckify-v12-1';
 // Beide Umsetzungen der Datenschicht liegen im Speicher, obwohl immer
 // nur eine geladen wird. Sonst steht die App ohne Netz still, sobald
 // die Konfiguration wechselt.
@@ -25,6 +25,7 @@ const SCHALE = [
   './js/data-supabase.js',
   './js/anmeldung.js',
   './js/foto.js',
+  './js/push.js',
   './js/map.js',
   './js/customer.js',
   './js/truck.js',
@@ -80,5 +81,40 @@ self.addEventListener('fetch', (e) => {
     } catch {
       return Response.error();
     }
+  })());
+});
+
+/* ---------- Push-Meldungen ---------- */
+
+// Der Dienst schickt Titel, Text und den Weg in der App. Mehr steht nie
+// in einer Meldung: sie laeuft ueber fremde Server.
+self.addEventListener('push', (e) => {
+  let d = { titel: 'Truckify', text: '', weg: '/' };
+  try { if (e.data) d = { ...d, ...e.data.json() }; } catch { /* Text ohne JSON */ }
+  e.waitUntil(self.registration.showNotification(String(d.titel).slice(0, 80), {
+    body: String(d.text).slice(0, 160),
+    icon: './icons/icon-192.png',
+    badge: './icons/icon-192.png',
+    tag: String(d.weg),
+    data: { weg: String(d.weg) }
+  }));
+});
+
+// Tippt jemand auf die Meldung: ein offenes Fenster nach vorne holen,
+// sonst eines oeffnen.
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  const weg = (e.notification.data && e.notification.data.weg) || '/';
+  const ziel = new URL('./index.html#' + weg, self.location.href).href;
+  e.waitUntil((async () => {
+    const fenster = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    for (const f of fenster) {
+      if (f.url.startsWith(self.location.origin)) {
+        await f.focus();
+        if ('navigate' in f) { try { await f.navigate(ziel); } catch { /* egal */ } }
+        return;
+      }
+    }
+    await self.clients.openWindow(ziel);
   })());
 });

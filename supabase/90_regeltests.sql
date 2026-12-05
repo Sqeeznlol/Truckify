@@ -368,6 +368,53 @@ begin
     v_fehl := v_fehl + 1; raise warning 'FEHLT Eigener Ordner war gesperrt: %', sqlerrm;
   end;
 
+  /* 21. Push: Anmeldung haengt am eigenen Zugang */
+  perform set_config('request.jwt.claim.sub', v_anna::text, true);
+  perform set_config('request.jwt.claim.email', 'anna@truckify-test.invalid', true);
+  begin
+    set local role authenticated;
+    perform public.push_anmelden('https://push.test.invalid/anna', 'schluessel-anna', 'auth-anna', 'Pruefung');
+    reset role;
+    select count(*) into v_zahl from public.push_abos
+      where endpunkt = 'https://push.test.invalid/anna' and nutzer_id = v_anna;
+    if v_zahl = 1 then
+      v_ok := v_ok + 1; raise notice 'OK   Push-Anmeldung haengt am eigenen Zugang';
+    else
+      v_fehl := v_fehl + 1; raise warning 'FEHLT Push-Anmeldung fehlt oder haengt falsch';
+    end if;
+  exception when others then
+    reset role;
+    v_fehl := v_fehl + 1; raise warning 'FEHLT Push-Anmeldung scheiterte: %', sqlerrm;
+  end;
+
+  /* 22. Fremde Push-Adressen sind nicht lesbar */
+  perform set_config('request.jwt.claim.sub', v_beat::text, true);
+  perform set_config('request.jwt.claim.email', 'beat@truckify-test.invalid', true);
+  begin
+    set local role authenticated;
+    select count(*) into v_zahl from public.push_abos;
+    reset role;
+    if v_zahl = 0 then
+      v_ok := v_ok + 1; raise notice 'OK   Fremde Push-Adressen sind nicht lesbar';
+    else
+      v_fehl := v_fehl + 1; raise warning 'FEHLT Fremde Push-Adressen waren lesbar';
+    end if;
+  exception when others then
+    reset role;
+    v_ok := v_ok + 1; raise notice 'OK   Fremde Push-Adressen sind nicht lesbar';
+  end;
+
+  /* 23. Meldungen verschickt nur die Datenbank, nicht der Client */
+  begin
+    set local role authenticated;
+    perform public.push_senden(array[v_anna], 'Test', 'Test', '/');
+    reset role;
+    v_fehl := v_fehl + 1; raise warning 'FEHLT Ein Zugang konnte Meldungen verschicken';
+  exception when others then
+    reset role;
+    v_ok := v_ok + 1; raise notice 'OK   Meldungen verschickt nur die Datenbank';
+  end;
+
   raise notice '--- Ergebnis: % bestanden, % fehlgeschlagen ---', v_ok, v_fehl;
 
   -- Aufraeumen. auth.users haengt mit on delete cascade an allem.
@@ -375,6 +422,7 @@ begin
   perform set_config('request.jwt.claim.email', '', true);
   delete from storage.objects where bucket_id = 'truck-fotos'
      and name like v_truck_a::text || '/%' or name like v_truck_b::text || '/%';
+  delete from public.push_abos where endpunkt like 'https://push.test.invalid/%';
   delete from public.reports where grund in ('Test', 'Direkt');
   delete from public.spots where id = v_spot;
   delete from public.admins where email = 'chefin@truckify-test.invalid';

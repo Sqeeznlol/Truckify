@@ -39,6 +39,23 @@ export const konfig = {
   supabase: {
     url: '',
     anonKey: ''
+  },
+
+  /**
+   * Push-Meldungen. Nur der öffentliche VAPID-Schlüssel steht hier, der
+   * geheime bleibt in der Edge-Funktion. Ist das Feld leer, bietet die
+   * App keine Meldungen an. Schlüssel erzeugen: siehe supabase/LIESMICH.md.
+   */
+  push: {
+    vapidOeffentlich: ''
+  },
+
+  /**
+   * Cloudflare Turnstile gegen Missbrauch. Nur der öffentliche Schlüssel
+   * (sitekey). Ist das Feld leer, läuft alles ohne Prüfung.
+   */
+  turnstile: {
+    sitekey: ''
   }
 };
 

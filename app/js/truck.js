@@ -8,6 +8,7 @@ import { daten, mitDatenbank, STATUS_TEXT, OFFENE_STATUS, SPOT_ARTEN } from './d
 import { emailAnmeldung, truckFehltKarte } from './anmeldung.js';
 import { miniKarte, wahlKarte } from './map.js';
 import { bildAufbereiten, vorschauWeg } from './foto.js';
+import { pushSchalter } from './push.js';
 
 const TABS = [
   ['bestellungen', 'Bestellungen'],
@@ -522,6 +523,10 @@ async function tabProfil(ctx, truck, rumpf) {
       h('div', { class: 'trenner', style: 'margin:8px 0' }),
       fotoBlock,
       h('div', { class: 'trenner', style: 'margin:8px 0' }),
+      pushSchalter({
+        titel: 'Meldungen',
+        hinweis: 'Eine Meldung auf dieses Gerät, sobald eine neue Bestellung kommt.'
+      }),
       h('button', {
         class: 'knopf knopf-rand knopf-breit', type: 'button',
         onclick: async () => { await daten.abmelden(); meldung('Abgemeldet'); ctx.router.geh('profil'); }

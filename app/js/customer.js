@@ -6,6 +6,7 @@ import {
   ablage, begrenzen
 } from './core.js';
 import { daten, mitDatenbank, STATUS_TEXT, OFFENE_STATUS, MAX_OFFEN } from './data.js';
+import { pushSchalter } from './push.js';
 import { miniKarte, routeUrl, SCHWEIZ } from './map.js';
 import { konfig, impressumVollstaendig } from './konfig.js';
 
@@ -1011,6 +1012,12 @@ export async function ansichtProfil(ctx) {
     }));
   }
   wurzel.append(h('div', { class: 'block', style: 'gap:8px' }, h('h2', { class: 't3', text: 'Für Betreiber' }), portalKarte));
+
+  const push = pushSchalter({
+    titel: 'Meldungen',
+    hinweis: 'Eine kurze Meldung, sobald eine Bestellung bereit ist. Sonst nichts.'
+  });
+  if (push) wurzel.append(push);
 
   const rechtKarte = h('div', { class: 'feldkarte' });
   rechtKarte.append(reihe({ titel: 'Impressum', pfeil: true, aufKlick: () => ctx.router.geh('impressum') }));

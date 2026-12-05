@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path';
 const wurzel = join(dirname(fileURLToPath(import.meta.url)), '..');
 const lies = (p) => readFileSync(join(wurzel, p), 'utf8');
 
-const sql = lies('supabase/01_schema.sql') + lies('supabase/03_funktionen.sql');
+const sql = lies('supabase/01_schema.sql') + lies('supabase/03_funktionen.sql') + lies('supabase/05_push.sql');
 const client = lies('app/js/data-supabase.js');
 
 /**

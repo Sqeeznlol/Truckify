@@ -562,6 +562,14 @@ class DemoDaten {
     });
   }
 
+  /* --- Push-Meldungen --- */
+
+  // Ohne Datenbank gibt es keinen Server, der Meldungen schicken koennte.
+  // Die Methoden stehen trotzdem hier, damit beide Datenschichten
+  // dieselben Methoden haben.
+  async pushAnmelden() { return null; }
+  async pushAbmelden() { return null; }
+
   async truckSpeichern(truckId, teil) {
     this.#meinTruckOderFehler(truckId);
     const t = this.db.trucks.find((x) => x.id === truckId);

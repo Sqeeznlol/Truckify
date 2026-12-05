@@ -151,13 +151,16 @@ img { display: block; max-width: 100%; }
 .karte-hinweis {
   position: absolute; left: 50%; top: 50%;
   transform: translate(-50%, -50%);
-  max-width: 280px; padding: 16px 18px;
-  border-radius: var(--rund); border: 1px solid var(--linie);
-  background: var(--bg); color: var(--text-2);
+  max-width: 260px; padding: 14px 16px;
+  border-radius: var(--r); background: var(--flaeche);
+  box-shadow: var(--schatten-s);
   text-align: center; pointer-events: none;
 }
-.karte-hinweis p { margin: 0; }
-.karte-hinweis p + p { margin-top: 4px; }
+.karte-hinweis p { margin: 0; color: var(--fg); }
+.karte-hinweis p + p {
+  margin-top: 4px;
+  font-size: var(--klein); line-height: 1.4; color: var(--fg-3);
+}
 
 #seite {
   position: relative; z-index: 2;

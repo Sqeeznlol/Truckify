@@ -546,6 +546,22 @@ export class SupabaseDaten {
     return data.publicUrl;
   }
 
+  /* --- Push-Meldungen --- */
+
+  /**
+   * Meldet dieses Geraet fuer Meldungen an. Die Adresse kommt vom
+   * Push-Dienst des Browsers, nicht von uns.
+   */
+  async pushAnmelden({ endpunkt, p256dh, auth, geraet = '' }) {
+    return pruefe(await this.sb.rpc('push_anmelden', {
+      p_endpunkt: endpunkt, p_p256dh: p256dh, p_auth: auth, p_geraet: geraet
+    }));
+  }
+
+  async pushAbmelden(endpunkt) {
+    return pruefe(await this.sb.rpc('push_abmelden', { p_endpunkt: endpunkt }));
+  }
+
   /* --- Ortssuche --- */
 
   async orteSuchen(text, grenze = 8) {
