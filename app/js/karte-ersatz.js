@@ -78,7 +78,7 @@ const s = (name, attr = {}) => {
   return el;
 };
 
-export function ersatzKarte(halter, { aufTruck, aufOrt, aufLeer } = {}) {
+export function ersatzKarte(halter, { aufTruck, aufOrt, aufLeer, aufGezeichnet } = {}) {
   const aussen = h('div', { class: 'ersatz-karte' });
 
   const grund = s('svg', { class: 'ersatz-grund', 'aria-hidden': 'true' });
@@ -337,6 +337,9 @@ export function ersatzKarte(halter, { aufTruck, aufOrt, aufLeer } = {}) {
       if (pop < grenze || gesetzt > 140) break;
       if (setzen(name, x, y, STUFE(pop), 'ersatz-ort')) gesetzt++;
     }
+
+    // Die App prueft danach, ob noch ein Truck im Bild steht.
+    aufGezeichnet?.();
   };
 
   // Beim Schieben und Zoomen nur einmal je Bild zeichnen.

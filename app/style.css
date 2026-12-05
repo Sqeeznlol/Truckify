@@ -524,8 +524,8 @@ body[data-art='handy'] .chip { min-height: var(--tipp); }
 }
 /* Das Schildchen ist 25 px hoch. Zum Tippen sind 44 px vorgeschrieben,
    darum eine unsichtbare Flaeche darum herum. */
-/* Die Marker der Ersatzkarte stehen schon absolut, das genuegt als Bezug. */
-.marker, .haufen { position: relative; }
+/* MapLibre stellt die Marker selbst absolut, die Ersatzkarte auch. Eine
+   eigene Position hier wuerde das ueberschreiben und alles verschieben. */
 .marker::before, .haufen::before,
 .ersatz-punkt::before, .ersatz-haufen::before {
   content: ''; position: absolute; left: -6px; right: -6px; top: -10px; bottom: -10px;
@@ -546,6 +546,8 @@ body[data-art='handy'] .chip { min-height: var(--tipp); }
   transform: scale(1.05);
 }
 .marker[aria-current='true'] .marker-punkt { background: var(--bg); }
+/* Geschlossene Trucks treten zurueck, damit gruen nur "offen" heisst. */
+.marker:not(.ist-offen):not([aria-current='true']) { color: var(--fg-2); }
 
 /* Punkt auf der kleinen Karte der Truck-Seite. */
 .steh-punkt {
@@ -574,6 +576,11 @@ body[data-art='handy'] .chip { min-height: var(--tipp); }
 .maplibregl-ctrl-attrib { font-size: 10px !important; }
 .maplibregl-ctrl-attrib a { color: var(--fg-2) !important; }
 .maplibregl-ctrl-bottom-right { z-index: 1; }
+/* Auf dem Handy deckt das Blatt den unteren Rand zu. Die Nennung von
+   OpenStreetMap muss sichtbar bleiben, darum wandert sie nach oben. */
+body[data-art='handy'] .maplibregl-ctrl-bottom-right {
+  bottom: auto; top: env(safe-area-inset-top); right: 0;
+}
 
 /* Mini-Karte */
 .mini-karte {
@@ -586,7 +593,24 @@ body[data-art='handy'] .chip { min-height: var(--tipp); }
 
 .karte-knoepfe {
   position: absolute; z-index: 3;
-  display: flex; flex-direction: column; gap: 8px;
+  display: flex; flex-direction: column; gap: 8px; align-items: flex-end;
+}
+.karte-zoomleiste {
+  display: flex; flex-direction: column;
+  border-radius: var(--r-s); overflow: hidden;
+  background: var(--flaeche); box-shadow: var(--schatten);
+}
+.karte-zoom {
+  width: var(--tipp); height: var(--tipp); padding: 0;
+  border: 0; background: none; color: var(--fg);
+  font: inherit; font-size: 20px; font-weight: 400; line-height: 1;
+  cursor: pointer;
+}
+.karte-zoom + .karte-zoom { border-top: 1px solid var(--linie); }
+.karte-zoom:hover { background: var(--bg-2); }
+.karte-zoom:focus-visible { outline: 2px solid var(--blau); outline-offset: -2px; }
+.karte-zurueck {
+  white-space: nowrap; background: var(--flaeche); box-shadow: var(--schatten);
 }
 
 /* ---------- Meldung ---------- */
@@ -882,6 +906,7 @@ html[data-thema='dunkel'] .ersatz-karte {
 }
 .ersatz-punkt.ist-gewaehlt .ersatz-punkt-offen { background: var(--bg); }
 .ersatz-punkt:focus-visible { outline: 2px solid var(--blau); outline-offset: 2px; }
+.ersatz-punkt:not(.ist-offen):not(.ist-gewaehlt) { color: var(--fg-2); }
 .ersatz-ich { width: 16px; height: 16px; background: var(--blau); border: 3px solid var(--k-marker-rand); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.45); }
 .ersatz-haufen {
   position: absolute; transform: translate(-50%, -50%);

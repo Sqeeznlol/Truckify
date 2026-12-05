@@ -1,6 +1,6 @@
 // Service Worker: App-Dateien aus dem Speicher, Kartenkacheln aus dem Netz.
 
-const VERSION = 'truckify-v19';
+const VERSION = 'truckify-v20';
 // Beide Umsetzungen der Datenschicht liegen im Speicher, obwohl immer
 // nur eine geladen wird. Sonst steht die App ohne Netz still, sobald
 // die Konfiguration wechselt.

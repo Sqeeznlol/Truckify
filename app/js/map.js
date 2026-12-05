@@ -66,11 +66,29 @@ const DUNKEL_NAMEN = ['place_other', 'place_suburb', 'place_village', 'place_tow
   'place_city', 'place_city_large', 'place_state', 'place_country_other',
   'place_country_minor', 'place_country_major'];
 
+/**
+ * Im hellen Stil ist Wasser grau (194,200,202). Auf der Ersatzkarte ist
+ * es blau. Dieselbe App soll nicht zwei Sprachen sprechen, darum hier
+ * dieselben Toene wie dort.
+ */
+const HELL_TOENE = {
+  background: ['background-color', '#f5f5f2'],
+  water: ['fill-color', '#bfd8ea'],
+  waterway: ['line-color', '#abc9de'],
+  water_name: ['text-color', '#5a86a3'],
+  landcover_wood: ['fill-color', '#e4eae0'],
+  landuse_park: ['fill-color', '#e4eae0']
+};
+
 function toenen(karte, thema) {
-  if (thema !== 'dunkel') return;
   const setze = (id, eigenschaft, wert) => {
     try { karte.setPaintProperty(id, eigenschaft, wert); } catch { /* Ebene fehlt */ }
   };
+  if (thema !== 'dunkel') {
+    for (const [id, [eigenschaft, wert]] of Object.entries(HELL_TOENE)) setze(id, eigenschaft, wert);
+    setze('water_name', 'text-halo-color', 'rgba(255,255,255,0.85)');
+    return;
+  }
   for (const [id, [eigenschaft, wert]] of Object.entries(DUNKEL_TOENE)) setze(id, eigenschaft, wert);
   for (const id of ['water_name', ...DUNKEL_NAMEN]) {
     setze(id, 'text-halo-color', 'rgba(10,10,12,0.9)');
@@ -135,6 +153,9 @@ export class Hauptkarte {
     this.punkte = [];
     this.marker = [];
     this.ersatz = null;
+    this.zoomleiste = null;
+    this.zurueck = null;
+    this.beobachter = null;
     this.ich = null;
     this.gewaehlt = null;
     this.ichMarker = null;
@@ -146,6 +167,70 @@ export class Hauptkarte {
     // Ausschnitt setzen. Danach nie mehr: der Benutzer hat das Sagen.
     this.beruehrt = false;
     this._warteschlange = [];
+  }
+
+  /**
+   * Knoepfe, die auf der Karte liegen: Zoom auf dem Desktop, und ein
+   * Knopf zurueck zu den Trucks, sobald keiner mehr im Bild ist. Ohne
+   * den verliert man sich beim Schieben und kommt nicht zurueck.
+   */
+  #knoepfeBauen() {
+    const ziel = this.halter.parentElement?.querySelector('.karte-knoepfe');
+    if (!ziel) return;
+    ziel.replaceChildren();
+
+    // Auf dem Handy zoomt man mit zwei Fingern, und der Platz neben dem
+    // Blatt ist knapp. Darum Zoomknoepfe nur auf dem Desktop.
+    if (document.body.dataset.art !== 'handy') {
+      const zoom = (zeichen, name, um) => {
+        const k = h('button', { class: 'karte-zoom', type: 'button', 'aria-label': name, title: name, text: zeichen });
+        k.addEventListener('click', () => {
+          if (!this.karte) return;
+          this.beruehrt = true;
+          this.karte.easeTo({ zoom: this.karte.getZoom() + um, duration: 260 });
+        });
+        return k;
+      };
+      this.zoomleiste = h('div', { class: 'karte-zoomleiste' },
+        zoom('+', 'Näher', 1), zoom('−', 'Weiter weg', -1));
+      ziel.append(this.zoomleiste);
+    }
+
+    this.zurueck = h('button', {
+      class: 'knopf knopf-rand klein karte-zurueck', type: 'button', hidden: true,
+      text: 'Trucks zeigen'
+    });
+    this.zurueck.addEventListener('click', () => {
+      this.beruehrt = false;
+      if (this.ersatz) this.ersatz.passeAn(this.punkte);
+      else this.#aufPunkteFassen();
+      this.zurueck.hidden = true;
+    });
+    ziel.append(this.zurueck);
+  }
+
+  /**
+   * Steht noch ein Truck im freien Teil des Bildes? Sonst taucht der
+   * Knopf auf, der zurueckfuehrt.
+   */
+  #sichtPruefen() {
+    if (!this.zurueck) return;
+    if (!this.punkte.length) { this.zurueck.hidden = true; return; }
+    const b = this.halter.getBoundingClientRect();
+    const p = this.#polster();
+    const marker = this.halter.parentElement?.querySelectorAll('.marker, .haufen, .ersatz-punkt, .ersatz-haufen') || [];
+    let drin = false;
+    for (const el of marker) {
+      const r = el.getBoundingClientRect();
+      if (r.width === 0) continue;
+      const x = r.left + r.width / 2;
+      const y = r.top + r.height / 2;
+      if (x > b.left + p.left && x < b.right - p.right && y > b.top + p.top && y < b.bottom - p.bottom) {
+        drin = true;
+        break;
+      }
+    }
+    this.zurueck.hidden = drin;
   }
 
   starten(thema) {
@@ -186,6 +271,7 @@ export class Hauptkarte {
     });
     this.karte.on('move', () => this.zeichnen());
     this.karte.on('movestart', (e) => { if (e.originalEvent) this.beruehrt = true; });
+    this.karte.on('moveend', () => this.#sichtPruefen());
     this.karte.on('click', (e) => {
       if (this.ortWaehlen) {
         this.ortWaehlen = false;
@@ -196,8 +282,33 @@ export class Hauptkarte {
       }
     });
     fehlerStillLegen(this.karte);
+    this.#knoepfeBauen();
+    this.#groesseBeobachten();
     this.#ersatzWennLeer(thema);
     return this.karte;
+  }
+
+  /**
+   * Wird die Karte groesser oder kleiner (Fenster, Tastatur, Blatt), passt
+   * der Ausschnitt nicht mehr. Solange niemand selbst geschoben hat, wird
+   * neu auf die Trucks gefasst.
+   */
+  #groesseBeobachten() {
+    if (this.beobachter || typeof ResizeObserver !== 'function') return;
+    let w = 0;
+    let hh = 0;
+    this.beobachter = new ResizeObserver(() => {
+      const b = this.halter.getBoundingClientRect();
+      if (Math.abs(b.width - w) < 2 && Math.abs(b.height - hh) < 2) return;
+      w = b.width;
+      hh = b.height;
+      if (!this.beruehrt) {
+        if (this.ersatz) this.ersatz.passeAn?.(this.punkte);
+        else this.#aufPunkteFassen();
+      }
+      this.#sichtPruefen();
+    });
+    this.beobachter.observe(this.halter);
   }
 
   /**
@@ -214,7 +325,7 @@ export class Hauptkarte {
     // Breite pruefen. Sonst rechnet das Handy mit dem Polster des Panels.
     const handy = document.body.dataset.art === 'handy' || b.width < 700;
     return handy
-      ? { top: 24, right: 24, bottom: Math.round(b.height * 0.54), left: 24 }
+      ? { top: 52, right: 24, bottom: Math.round(b.height * 0.54), left: 24 }
       : { top: 32, right: 32, bottom: 32, left: Math.min(600, b.width * 0.55) };
   }
 
@@ -287,8 +398,12 @@ export class Hauptkarte {
     try { this.karte.remove(); } catch { /* war schon weg */ }
     this.karte = null;
     this.halter.replaceChildren();
+    // Die Ersatzkarte bringt ihre eigene Zoomleiste mit.
+    this.zoomleiste?.remove();
+    this.zoomleiste = null;
     this.ersatz = ersatzKarte(this.halter, {
-      aufTruck: this.aufTruck, aufOrt: this.aufOrt, aufLeer: this.aufLeer
+      aufTruck: this.aufTruck, aufOrt: this.aufOrt, aufLeer: this.aufLeer,
+      aufGezeichnet: () => this.#sichtPruefen()
     });
     this.bereit = true;
     this.ersatz.setzePunkte(this.punkte);
@@ -345,6 +460,7 @@ export class Hauptkarte {
     if (this.ersatz) { this.ersatz.setzePunkte(this.punkte); return; }
     if (!this.beruehrt) this.#aufPunkteFassen();
     this.zeichnen();
+    requestAnimationFrame(() => this.#sichtPruefen());
   }
 
   waehle(id, { fliegen = false } = {}) {
@@ -495,6 +611,8 @@ export class Hauptkarte {
   }
 
   weg() {
+    this.beobachter?.disconnect();
+    this.beobachter = null;
     if (this.ersatz) { this.ersatz.weg(); this.ersatz = null; }
     this.#leeren();
     if (this.ichMarker) this.ichMarker.remove();

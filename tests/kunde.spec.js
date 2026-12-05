@@ -45,7 +45,32 @@ test.describe('Kundenablauf', () => {
       expect(r.x).toBeGreaterThanOrEqual(feld.x - 1);
       expect(r.x + r.width).toBeLessThanOrEqual(feld.x + feld.width + 1);
       expect(r.y).toBeGreaterThanOrEqual(feld.y - 1);
+      expect(r.y + r.height).toBeLessThanOrEqual(feld.y + feld.height + 1);
     }
+  });
+
+  test('Nach dem Wegschieben führt ein Knopf zurück zu den Trucks', async ({ page }) => {
+    await startseite(page);
+    await expect(page.locator('.marker, .haufen').first()).toBeVisible({ timeout: 15000 });
+    const zurueck = page.locator('.karte-zurueck');
+    await expect(zurueck).toBeHidden();
+
+    // Zweimal weit wegschieben, bis kein Truck mehr im freien Teil steht.
+    const feld = await page.locator('#karte').boundingBox();
+    const x = feld.x + feld.width - 40;
+    const y = feld.y + Math.min(feld.height - 40, 240);
+    for (let i = 0; i < 2; i++) {
+      await page.mouse.move(x, y);
+      await page.mouse.down();
+      await page.mouse.move(feld.x + 40, y, { steps: 20 });
+      await page.mouse.up();
+      await page.waitForTimeout(900);
+    }
+    await expect(zurueck).toBeVisible();
+
+    await zurueck.click();
+    await page.waitForTimeout(1200);
+    await expect(zurueck).toBeHidden();
   });
 
   test('Ohne Foto steht kein Platzhalter', async ({ page }) => {

@@ -377,3 +377,34 @@ einrichten, eigene E-Mail in `admins`, die beiden oeffentlichen Werte in
 `app/js/konfig.js`. Danach laufen die Regeltests gegen die echte
 Datenbank, und der Bestellweg wird zum ersten Mal mit echtem Konto
 geprueft.
+
+## Phase 10: Die Karte (V20)
+
+Die dunkle Karte war schon gezogen, aber die Karte selbst hatte noch
+Fehler.
+
+- [x] **Marker standen falsch.** Die 44-px-Tippflaeche hatte den Markern
+      `position: relative` gegeben. Damit war MapLibres eigenes
+      `position: absolute` ueberschrieben: die Schildchen rutschten der
+      Reihe nach nach unten, je spaeter sie gezeichnet wurden, und eines
+      hing unter dem Bildrand. Die Regel ist weg, die Tippflaeche bleibt.
+      Der Test prueft jetzt auch die Unterkante.
+- [x] Zoomknoepfe auf dem Desktop oben rechts. Auf dem Handy nicht: dort
+      zoomt man mit zwei Fingern. Uebernimmt die Ersatzkarte, verschwinden
+      sie, sie bringt ihre eigene Leiste mit.
+- [x] Knopf «Trucks zeigen», sobald kein Truck mehr im freien Teil des
+      Bildes steht. Er prueft die wirklichen Schildchen, nicht die
+      Koordinaten, und gilt fuer beide Karten.
+- [x] Wird die Karte groesser oder kleiner, wird neu auf die Trucks
+      gefasst, solange niemand selbst geschoben hat.
+- [x] Heller Stil an die gleiche Palette gezogen wie der dunkle: Wasser
+      #bfd8ea, Fluesse #abc9de, Seenamen #5a86a3 mit weissem Saum, Land
+      #f5f5f2, Wald und Park #e4eae0.
+- [x] Geschlossene Trucks stehen blasser auf der Karte, damit Gruen nur
+      «offen» heisst.
+- [x] Die Nennung von OpenStreetMap lag auf dem Handy hinter dem Blatt.
+      Sie steht jetzt oben, und das Polster oben haelt die Schildchen
+      davon frei.
+
+Geprueft: 126 Tests gruen, Screenshots Desktop 1440 px und Handy 390 px,
+hell und dunkel, mit Kacheln und ohne.
