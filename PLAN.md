@@ -1,6 +1,6 @@
 # Plan Truckify
 
-Stand 05.12.2026: Phase 0 und Phase 1 erledigt. Phase 3 vorbereitet, soweit es ohne Konten geht. Das Supabase-Projekt steht (udnhdfkppdoqipdiapui). Schema, Zugriffsregeln, Funktionen und Regeltests liegen in `supabase/` und sind gegen Postgres 16 geprüft. Nächster Schritt: die SQL-Dateien im Dashboard einspielen, dann `app/js/data.js` auf Supabase umstellen.
+Stand 05.12.2026: Phase 0 und Phase 1 erledigt. Phase 3 vorbereitet, soweit es ohne Konten geht. Das Supabase-Projekt steht (udnhdfkppdoqipdiapui). Schema, Zugriffsregeln, Funktionen und Regeltests liegen in `supabase/`, geprüft gegen Postgres 16. Die App kann beides: ohne Eintrag in `app/js/konfig.js` läuft sie als Demo, mit Adresse und öffentlichem Schlüssel gegen Supabase. Nächster Schritt: Julian spielt die SQL-Dateien im Dashboard ein, schaltet anonyme Anmeldung und E-Mail-Link ein und trägt Adresse und Schlüssel in `app/js/konfig.js` ein.
 
 Regel: Immer nur der nächste offene Schritt. Nach jedem Schritt prüfen, abhaken, hier nachführen.
 
@@ -33,10 +33,12 @@ Dafür braucht es ein Supabase-Projekt (Region Zürich). Julian legt es an oder 
 
 - [x] Schema in `supabase/01_schema.sql` nach dem Datenmodell in `CLAUDE.md`. Grenzen und Wertebereiche stehen als Prüfungen in den Tabellen.
 - [x] Zugriffsregeln in `supabase/02_rls.sql` für jede Tabelle. Bestellen, Status, Platz buchen, Bewerten und Melden als Funktionen in `supabase/03_funktionen.sql`. Auf `orders` hat der Client weder `insert` noch `update`.
-- [ ] Anmeldung: Kunden anonym, Trucks und Admin per E-Mail-Link. Im Dashboard einzuschalten, dann im Client.
-- [ ] Datenmodul auf Supabase umstellen, Live-Updates für Trucks, Standorte und Bestellstatus. Die Tabellen liegen bereits in der Publikation `supabase_realtime`.
+- [x] Anmeldung im Client: Kunden melden sich anonym an, Trucks und Admin per E-Mail-Link (`app/js/anmeldung.js`). Einschalten im Dashboard fehlt noch, das macht Julian.
+- [x] Datenmodul umgestellt: `app/js/data.js` ist nur noch eine Fassade und lädt `data-demo.js` oder `data-supabase.js`, je nach `konfig.js`. Live-Updates für Trucks, Standorte und Bestellstatus über den Kanal `truckify`. Gegen das echte Supabase noch nicht geprüft.
 - [x] Fotos: `supabase/04_storage.sql` legt den Eimer `truck-fotos` an, ein Ordner je Truck. Das Hochladen im Browser fehlt noch.
 - [x] Regeltests in `supabase/90_regeltests.sql`: 21 Prüfungen, darunter fremden Truck ändern, fremde Bestellung lesen, Preis fälschen, Platz doppelt buchen, mehr als drei offene Bestellungen. Alle bestanden.
+
+Geprüft am 05.12.2026: Beide Datenschichten haben dieselben Methoden, und jeder `rpc`-Aufruf, jede Tabelle und jede Spalte im Client trifft das SQL (`tests/schnittstelle.spec.js`, `tests/sql-passt.spec.js`). 86 Tests laufen durch. Screenshots der Anmeldung auf 1440 px und 390 px, hell und dunkel, angeschaut.
 
 Geprüft am 05.12.2026: Die vier SQL-Dateien laufen auf einer frischen Postgres-16-Datenbank durch, auch zweimal hintereinander. Die Regeltests bestehen 21 von 21. Nachgebaut waren dabei nur die Supabase-Schemas `auth` und `storage`, gegen das echte Supabase ist noch nichts geprüft.
 
@@ -77,6 +79,9 @@ Erfolg: Die App läuft unter der eigenen Adresse, ein Fremder kann ohne Konto be
 - 05.12.2026: `reports` hängt bewusst an keinem Fremdschlüssel und trägt den Truck-Namen als Kopie. Eine Meldung ist ein Beleg und soll den gemeldeten Truck überleben. Zwei Fremdschlüssel mit «set null» auf derselben Zeile gerieten sich beim Löschen eines Zugangs ausserdem in die Quere.
 - 05.12.2026: Die Hilfsfunktionen `ist_admin` und `ist_mein_truck` brauchen das Ausführungsrecht auch für `anon`, weil Regeln sie aufrufen, die für Gäste gelten. Ohne das sieht ein Gast keinen einzigen Truck.
 - 05.12.2026: Bestellpositionen stehen als `jsonb` in `orders`, nicht in einer eigenen Tabelle. Sie ändern sich nach dem Anlegen nie und werden ausschliesslich von `public.bestellen()` geschrieben.
+- 05.12.2026: `data.js` lädt die Datenschicht mit `await` auf oberster Ebene. Dadurch läuft `boot.js` erst nach dem `load`-Ereignis, ein `addEventListener('load', ...)` feuert nie mehr. Der Service Worker meldet sich jetzt sofort an, wenn das Laden schon fertig ist.
+- 05.12.2026: Beide Datenschichten stehen in der Schale des Service Workers, sonst startet die App ohne Netz nicht.
+- 05.12.2026: Netzfehler melden die Browser auf Englisch («Failed to fetch»). Die Datenschicht fängt das ab und zeigt einen deutschen Satz. Startet die Datenbank gar nicht, zeigt die App eine Seite mit «Nochmal versuchen» statt einer weissen Fläche.
 - 05.12.2026: Das Repo hat bisher keinen `main`. Cloudflare Pages muss zuerst auf den Arbeits-Branch zeigen, bis Julian ihn nach `main` übernimmt.
 
 ## Entscheide

@@ -346,6 +346,36 @@ function stilleAbbrueche() {
   });
 }
 
+/**
+ * Die Daten kamen nicht. Das passiert, wenn die Datenbank nicht
+ * erreichbar ist. Die Meldung muss auf beiden Geraeten sichtbar sein,
+ * nicht nur im Blatt auf dem Handy.
+ */
+function startFehler(e) {
+  const inhalt = () => h('div', { class: 'sicht-pad' },
+    leerZustand(
+      'Daten nicht geladen',
+      navigator.onLine
+        ? (e?.message || 'Die Verbindung zur Datenbank steht nicht.')
+        : 'Keine Verbindung. Sobald das Netz wieder da ist, noch einmal versuchen.',
+      h('button', {
+        class: 'knopf knopf-haupt', type: 'button', onclick: () => location.reload()
+      }, 'Nochmal versuchen')
+    )
+  );
+
+  const blatt = $('#blatt');
+  const seite = $('#seite');
+  if (blatt) blatt.hidden = false;
+  if (seite) seite.hidden = false;
+  setzeKinder($('#blatt-rumpf'), inhalt());
+  setzeKinder($('#seiten-karte'), inhalt());
+  document.documentElement.classList.add('bereit');
+
+  // Kommt das Netz zurueck, von selbst neu laden.
+  addEventListener('online', () => location.reload(), { once: true });
+}
+
 async function los() {
   stilleAbbrueche();
   document.body.dataset.art = zustand.get().art;
@@ -358,9 +388,7 @@ async function los() {
     await daten.start();
   } catch (e) {
     console.error(e);
-    setzeKinder($('#blatt-rumpf'),
-      h('div', { class: 'sicht-pad' }, leerZustand('Daten nicht geladen', e.message || 'Bitte die Seite neu laden.'))
-    );
+    startFehler(e);
     return;
   }
 
@@ -426,9 +454,13 @@ async function los() {
   document.documentElement.classList.add('bereit');
 
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-    addEventListener('load', () => {
+    // Die Datenschicht wird erst beim Start nachgeladen, deshalb kann
+    // "load" hier schon vorbei sein. Dann gleich anmelden.
+    const anmelden = () => {
       navigator.serviceWorker.register('sw.js').catch(() => { /* ohne ist auch gut */ });
-    });
+    };
+    if (document.readyState === 'complete') anmelden();
+    else addEventListener('load', anmelden, { once: true });
   }
 }
 

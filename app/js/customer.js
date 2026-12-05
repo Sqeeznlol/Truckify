@@ -5,7 +5,7 @@ import {
   istOffen, zeitAmTag, zeichen, seitenKopf, leerZustand, reihe, meldung, fenster, frage,
   ablage, begrenzen
 } from './core.js';
-import { daten, STATUS_TEXT, OFFENE_STATUS, MAX_OFFEN } from './data.js';
+import { daten, mitDatenbank, STATUS_TEXT, OFFENE_STATUS, MAX_OFFEN } from './data.js';
 import { miniKarte, routeUrl, SCHWEIZ } from './map.js';
 import { konfig, impressumVollstaendig } from './konfig.js';
 
@@ -1017,20 +1017,24 @@ export async function ansichtProfil(ctx) {
   rechtKarte.append(reihe({ titel: 'Datenschutz', pfeil: true, aufKlick: () => ctx.router.geh('datenschutz') }));
   wurzel.append(h('div', { class: 'block', style: 'gap:8px' }, h('h2', { class: 't3', text: 'Rechtliches' }), rechtKarte));
 
+  // Zurücksetzen gibt es nur ohne Datenbank.
   wurzel.append(
-    h('p', { class: 'klein gedimmt-2', style: 'margin-top:8px' },
-      'Truckify V10 · Beispiel-Daten, noch ohne Datenbank. ',
-      h('button', {
-        class: 'knopf-text klein', type: 'button', style: 'min-height:0',
-        onclick: async () => {
-          if (!(await frage({ titel: 'Zurücksetzen?', text: 'Beispiel-Daten und eigene Bestellungen gehen verloren.', jaText: 'Zurücksetzen', gefaehrlich: true }))) return;
-          korb.leeren();
-          await daten.zuruecksetzen();
-          meldung('Zurückgesetzt');
-          ctx.router.geh('');
-        }
-      }, 'Beispiel-Daten zurücksetzen')
-    )
+    mitDatenbank
+      ? h('p', { class: 'klein gedimmt-2', style: 'margin-top:8px',
+                 text: 'Truckify V11 · Daten in Supabase, Region Zürich.' })
+      : h('p', { class: 'klein gedimmt-2', style: 'margin-top:8px' },
+          'Truckify V10 · Beispiel-Daten, noch ohne Datenbank. ',
+          h('button', {
+            class: 'knopf-text klein', type: 'button', style: 'min-height:0',
+            onclick: async () => {
+              if (!(await frage({ titel: 'Zurücksetzen?', text: 'Beispiel-Daten und eigene Bestellungen gehen verloren.', jaText: 'Zurücksetzen', gefaehrlich: true }))) return;
+              korb.leeren();
+              await daten.zuruecksetzen();
+              meldung('Zurückgesetzt');
+              ctx.router.geh('');
+            }
+          }, 'Beispiel-Daten zurücksetzen')
+        )
   );
 
   return { art: 'entdecken', titel: 'Profil', el: wurzel, kartenPunkte: null };
@@ -1060,7 +1064,6 @@ export function ansichtImpressum(ctx) {
 }
 
 export function ansichtDatenschutz(ctx) {
-  const mitDatenbank = Boolean(konfig.supabase.url);
   const wurzel = h('div', { class: 'block' },
     h('h1', { class: 't2', text: 'Datenschutz' }),
     h('p', { class: 'gedimmt', text: mitDatenbank

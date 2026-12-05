@@ -4,7 +4,8 @@ import {
   h, chf, datum, uhr, isoTag, tagName, zeichen, leerZustand, reihe,
   meldung, fenster, frage
 } from './core.js';
-import { daten, SPOT_ARTEN } from './data.js';
+import { daten, mitDatenbank, SPOT_ARTEN } from './data.js';
+import { emailAnmeldung } from './anmeldung.js';
 import { wahlKarte, miniKarte } from './map.js';
 import { konfig, impressumVollstaendig } from './konfig.js';
 
@@ -45,19 +46,28 @@ export async function ansichtAdmin(ctx, tab = 'plaetze') {
 function anmeldeAnsicht(ctx) {
   const wurzel = h('div', { class: 'block' },
     h('h1', { class: 't1', text: 'Verwaltung' }),
-    h('p', { class: 'gedimmt', text: 'Plätze anlegen, Trucks prüfen, Meldungen ansehen.' }),
-    h('div', { class: 'feldkarte', style: 'padding:14px' },
-      h('p', { class: 'klein gedimmt', text: 'In dieser Fassung gibt es noch keine Anmeldung per E-Mail-Link. Mit der Datenbank in Phase 2 ist Betreiber, wer in der Tabelle admins steht.' })
-    ),
-    h('button', {
-      class: 'knopf knopf-haupt knopf-breit', type: 'button',
-      onclick: async () => {
-        await daten.anmelden('admin');
-        meldung('Angemeldet als Betreiber');
-        ctx.router.geh('admin/plaetze');
-      }
-    }, 'Als Betreiber anmelden')
+    h('p', { class: 'gedimmt', text: 'Plätze anlegen, Trucks prüfen, Meldungen ansehen.' })
   );
+
+  if (mitDatenbank) {
+    wurzel.append(emailAnmeldung(ctx, {
+      hinweis: 'Betreiber ist, wer in der Tabelle admins steht. Zum Anmelden die E-Mail-Adresse eingeben, es kommt ein Link.'
+    }));
+  } else {
+    wurzel.append(
+      h('div', { class: 'feldkarte', style: 'padding:14px' },
+        h('p', { class: 'klein gedimmt', text: 'In dieser Fassung gibt es noch keine Anmeldung per E-Mail-Link.' })
+      ),
+      h('button', {
+        class: 'knopf knopf-haupt knopf-breit', type: 'button',
+        onclick: async () => {
+          await daten.anmelden('admin');
+          meldung('Angemeldet als Betreiber');
+          ctx.router.geh('admin/plaetze');
+        }
+      }, 'Als Betreiber anmelden')
+    );
+  }
   return { art: 'breit', titel: 'Verwaltung', zurueck: true, el: wurzel };
 }
 
@@ -284,12 +294,12 @@ async function tabMeldungen(ctx, rumpf) {
 /** Was vor dem echten Start noch fehlt. Prueft den wirklichen Zustand. */
 function startListe(beispiele) {
   const punkte = [
-    ['Datenbank und Anmeldung', Boolean(konfig.supabase.url),
-      'Supabase, Region Zürich', 'Fehlt noch (Phase 2)'],
+    ['Datenbank und Anmeldung', mitDatenbank,
+      'Läuft gegen Supabase', 'Noch Beispiel-Daten im Browser'],
     ['Impressum', impressumVollstaendig(),
       'Angaben eingetragen', 'Angaben fehlen in app/js/konfig.js'],
-    ['Betreiber-Zugang', Boolean(konfig.adminEmails.length) || Boolean(konfig.supabase.url),
-      'Eingetragen', 'Keine E-Mail hinterlegt'],
+    ['Betreiber-Zugang', mitDatenbank || Boolean(konfig.adminEmails.length),
+      'Über die Tabelle admins', 'Keine E-Mail hinterlegt'],
     ['Eigene Adresse', location.hostname === konfig.domain,
       konfig.domain, `Läuft auf ${location.hostname || 'unbekannt'}`],
     ['Beispiel-Daten entfernt', beispiele === 0,

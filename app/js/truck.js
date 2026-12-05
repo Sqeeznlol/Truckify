@@ -4,7 +4,8 @@ import {
   h, chf, frankenText, zuRappen, uhr, datum, isoTag, tagName, relativ, zeichen,
   leerZustand, reihe, meldung, fenster, frage, begrenzen
 } from './core.js';
-import { daten, STATUS_TEXT, OFFENE_STATUS, SPOT_ARTEN } from './data.js';
+import { daten, mitDatenbank, STATUS_TEXT, OFFENE_STATUS, SPOT_ARTEN } from './data.js';
+import { emailAnmeldung, truckFehltKarte } from './anmeldung.js';
 import { miniKarte, wahlKarte } from './map.js';
 
 const TABS = [
@@ -51,17 +52,39 @@ export async function ansichtPortal(ctx, tab = 'bestellungen') {
   return { art: 'breit', titel: 'Truck-Portal', zurueck: true, el: wurzel, lebend: true };
 }
 
-/* ---------- Anmeldung (Demo) ---------- */
+/* ---------- Anmeldung ---------- */
 
 async function anmeldeAnsicht(ctx) {
-  const trucks = await daten.trucks({ alle: true });
   const wurzel = h('div', { class: 'block' },
     h('h1', { class: 't1', text: 'Truck-Portal' }),
-    h('p', { class: 'gedimmt', text: 'Hier verwaltet ein Truck sein Tagesmenü, seinen Standort und die Bestellungen.' }),
+    h('p', { class: 'gedimmt', text: 'Hier verwaltet ein Truck sein Tagesmenü, seinen Standort und die Bestellungen.' })
+  );
+
+  if (mitDatenbank) {
+    // Angemeldet, aber ohne eigenen Truck: dann eintragen.
+    if (daten.nutzerId() && !daten.nutzer?.anonym) {
+      wurzel.append(truckFehltKarte(ctx));
+      return { art: 'breit', titel: 'Truck-Portal', zurueck: true, el: wurzel };
+    }
+    wurzel.append(emailAnmeldung(ctx, {
+      hinweis: 'Zum Anmelden die E-Mail-Adresse eingeben. Es kommt ein Link, kein Passwort.'
+    }));
+    return { art: 'breit', titel: 'Truck-Portal', zurueck: true, el: wurzel };
+  }
+
+  // Fassung ohne Datenbank: einen Beispiel-Truck wählen.
+  const trucks = await daten.trucks({ alle: true });
+  wurzel.append(
     h('div', { class: 'feldkarte', style: 'padding:14px' },
-      h('p', { class: 'klein gedimmt', text: 'In dieser Fassung gibt es noch keine Anmeldung per E-Mail-Link. Zum Ausprobieren einen Beispiel-Truck wählen. Mit der Datenbank in Phase 2 melden sich Trucks mit ihrer E-Mail-Adresse an.' })
+      h('p', { class: 'klein gedimmt', text: 'In dieser Fassung gibt es noch keine Anmeldung per E-Mail-Link. Zum Ausprobieren einen Beispiel-Truck wählen.' })
     )
   );
+
+  if (!trucks.length) {
+    wurzel.append(truckFehltKarte(ctx));
+    return { art: 'breit', titel: 'Truck-Portal', zurueck: true, el: wurzel };
+  }
+
   const karte = h('div', { class: 'feldkarte' });
   for (const t of trucks) {
     karte.append(reihe({
