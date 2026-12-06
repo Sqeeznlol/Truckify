@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './basis.js';
 
 /**
  * Beide Umsetzungen der Datenschicht müssen dieselbe Schnittstelle

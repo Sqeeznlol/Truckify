@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './basis.js';
 
 /** Wartet, bis die Liste der Trucks steht. */
 async function startseite(page) {

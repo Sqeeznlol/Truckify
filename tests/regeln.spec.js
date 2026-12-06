@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './basis.js';
 
 // Die Regeln, die in Phase 2 die Datenbank erzwingen muss.
 // Hier geprüft gegen die Demo-Umsetzung der Datenschnittstelle.

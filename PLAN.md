@@ -496,3 +496,24 @@ dunkel angeschaut.
 Groesste Luecke zum Vorbild: Bilder. Uber Eats lebt von Fotos, hier
 gibt es sie erst, wenn Trucks welche hochladen. Fotos pro Gericht sind
 noch nicht gebaut.
+
+## Phase 14: Am echten Supabase-Projekt (V24)
+
+Seit dem 06.12.2026 steht die echte Projektadresse in `app/js/konfig.js`.
+Die App laeuft damit gegen die Datenbank, nicht mehr gegen die Demo.
+
+- [x] Tests laufen trotzdem immer gegen die Demo-Daten: `tests/basis.js`
+      liefert `konfig.js` im Test mit leerer Supabase-Adresse aus, auch an den
+      Service Worker. Kein Test schreibt in die echte Datenbank.
+- [x] Echte App angesehen (Handy hell und dunkel, Desktop, Portal, Profil):
+      Strassenkarte laedt, keine Fehler in der Konsole, leere Liste sagt
+      «Heute steht kein Truck» mit dem Weg zum Eintragen.
+- [x] Ist Google im Projekt noch aus, zeigt der Knopf eine klare Meldung statt
+      der rohen Fehlerseite von Supabase.
+- [ ] Julian: Google-Provider einschalten (Client-ID und Secret aus der Google
+      Cloud Console).
+- [ ] Julian: eigenen Mailversand (SMTP, zum Beispiel Resend) in Supabase
+      eintragen. Der eingebaute Versand schickt den E-Mail-Link nur an
+      Mitglieder des Supabase-Teams und nur wenige pro Stunde. Fuer fremde
+      Trucks reicht er nicht.
+- [ ] Julian: eigene E-Mail in die Tabelle `admins`.

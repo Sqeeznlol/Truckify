@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './basis.js';
 
 test.describe('Installierbar und offline', () => {
   test('Manifest ist gültig und vollständig', async ({ page, request }) => {

@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './basis.js';
 
 async function alsTruck(page) {
   await page.goto('/index.html#/portal');

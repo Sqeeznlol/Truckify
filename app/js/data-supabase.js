@@ -193,6 +193,11 @@ export class SupabaseDaten {
    * und kommt mit der fertigen Sitzung zurueck.
    */
   async anmeldenGoogle() {
+    // Ist Google im Projekt noch nicht eingeschaltet, landet der Browser
+    // sonst auf einer rohen Fehlerseite von Supabase. Darum vorher fragen.
+    if (!(await this.#googleBereit())) {
+      throw fehler('nicht-erlaubt', 'Die Anmeldung mit Google ist noch nicht eingerichtet. Bitte später nochmals versuchen.');
+    }
     const { error } = await this.sb.auth.signInWithOAuth({
       provider: 'google',
       options: { redirectTo: location.origin + location.pathname + location.hash }
@@ -216,6 +221,20 @@ export class SupabaseDaten {
     });
     if (error) throw ausDb(error);
     return { gesendet: true, email };
+  }
+
+  /** Fragt Supabase, ob Google eingeschaltet ist. Ohne Antwort: ja. */
+  async #googleBereit() {
+    try {
+      const r = await fetch(`${konfig.supabase.url}/auth/v1/settings`, {
+        headers: { apikey: konfig.supabase.anonKey }
+      });
+      if (!r.ok) return true;
+      const j = await r.json();
+      return j?.external?.google !== false;
+    } catch {
+      return true;
+    }
   }
 
   async abmelden() {

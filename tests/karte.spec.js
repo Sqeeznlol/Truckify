@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './basis.js';
 
 // Die Karte braucht Kacheln von einer fremden Adresse. Kommen sie nicht,
 // muss die App trotzdem eine Karte zeigen.
