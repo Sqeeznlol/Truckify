@@ -767,12 +767,17 @@ body[data-art='handy'] #vollseite[hidden] { display: none; }
   background: var(--flaeche);
   box-shadow: 0 0.5px 0 var(--linie);
 }
-.seiten-kopf .titel { flex: 1 1 auto; min-width: 0; margin: 0; font-size: var(--t4); font-weight: 600; letter-spacing: 0; }
+.seiten-kopf .titel { flex: 1 1 auto; min-width: 0; margin: 0; font-size: var(--t4); font-weight: 600; letter-spacing: 0; transition: opacity 0.15s ease; }
+.seiten-kopf .titel-still { opacity: 0; }
 .seiten-rumpf {
   flex: 1 1 auto; min-height: 0; overflow-y: auto;
   padding: var(--pad);
   padding-bottom: calc(var(--pad) + env(safe-area-inset-bottom));
 }
+/* Endet die Seite mit dem Balken, liegt er ganz unten am Rand. Sonst
+   scheint unter ihm ein Streifen Inhalt durch. */
+.seiten-rumpf:has(> .block > .korb-balken:last-child) { padding-bottom: 0; }
+.seiten-rumpf > .block > .korb-balken:last-child { padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
 
 /* ================= Desktop ================= */
 

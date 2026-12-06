@@ -629,6 +629,7 @@ export async function ansichtTruck(ctx, truckId) {
   );
 
   const wurzel = h('div', { class: 'block' });
+  let balkenAmEnde = null;
 
   // Foto, wenn es eines gibt. Sonst faengt die Seite mit dem Namen an.
   if (truck.foto) {
@@ -795,7 +796,9 @@ export async function ansichtTruck(ctx, truckId) {
         ? `Vorbestellen ist von ${plan.von} bis ${plan.bis} möglich.`
         : 'Dieses Wägeli steht heute nirgends.'));
     }
-    menuBlock.append(balken);
+    // Der Balken kommt ans Ende der Seite. Mit position sticky bleibt er so
+    // immer unten am Bildschirm, statt mitten im Inhalt zu schweben.
+    balkenAmEnde = balken;
     neuRechnen();
   }
   wurzel.append(menuBlock);
@@ -829,6 +832,7 @@ export async function ansichtTruck(ctx, truckId) {
   // Merken und Teilen zuletzt: wer die Seite oeffnet, will zuerst wissen,
   // was es gibt und wo der Truck steht.
   wurzel.append(truckKnoepfe(truck));
+  if (balkenAmEnde) wurzel.append(balkenAmEnde);
 
   return {
     art: 'seite',

@@ -628,3 +628,12 @@ Vorlage war ein Screenshot von Uber Eats (Abholen) am Desktop.
       solange der Warenkorb leer ist. Desktop zeigt Liste und Karte schon
       nebeneinander.
 - [x] 146 Tests gruen, Screenshots Handy hell und dunkel, Desktop.
+
+## Phase 20: Bedienung wie gewohnt (V31)
+
+- [x] Wägeli-Seite: Knopf «Warenkorb ansehen» klebt immer unten am Rand,
+      wie bei Uber Eats, statt mitten im Inhalt zu schweben.
+- [x] Name steht oben in der Kopfzeile erst, wenn der grosse Titel
+      weggescrollt ist (wie auf dem iPhone). Nie mehr doppelt.
+- [x] Kein Streifen Inhalt mehr unter dem Balken (Wägeli-Seite, Warenkorb).
+- [x] 146 Tests gruen, Screenshots Handy hell und dunkel, Desktop.

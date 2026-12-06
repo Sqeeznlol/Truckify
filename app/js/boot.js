@@ -367,11 +367,19 @@ async function zeichnen(route) {
   // Steht der gleiche Titel in der Kopfzeile und noch einmal als Überschrift,
   // sieht das doppelt aus. Auf dem Handy traegt die Kopfzeile den Titel, auf
   // dem Desktop die Überschrift ueber dem Inhalt.
+  let grossTitel = null;
   const doppeltWeg = (el, titel, wer) => {
     const t = el.firstElementChild;
     const doppelt = t && t.tagName === 'H1' &&
       t.textContent.trim() === String(titel || '').trim();
-    if (!doppelt) return { titel, kopfTitel: false };
+    if (!doppelt) {
+      // Steht der Titel weiter unten noch einmal gross, zeigt die Kopfzeile
+      // ihn erst, wenn er weggescrollt ist. So machen es die Apps auf dem
+      // iPhone, und der Name steht nie zweimal nebeneinander.
+      const gross = [...el.querySelectorAll('h1')].find((x) => x.textContent.trim() === String(titel || '').trim());
+      if (gross) grossTitel = gross;
+      return { titel, kopfTitel: false };
+    }
     if (wer === 'handy') { t.remove(); return { titel, kopfTitel: true }; }
     return { titel: '', kopfTitel: false };
   };
@@ -409,6 +417,17 @@ async function zeichnen(route) {
       h('div', { class: 'seiten-rumpf' }, ansicht.el)
     );
     seiteKarte.querySelector('.seiten-rumpf').scrollTop = 0;
+  }
+
+  if (grossTitel) {
+    const rumpf = grossTitel.closest('.seiten-rumpf');
+    const kopfTitel = rumpf?.parentElement.querySelector(':scope > .seiten-kopf .titel');
+    if (kopfTitel && rumpf) {
+      kopfTitel.classList.add('titel-still');
+      new IntersectionObserver(([e]) => {
+        kopfTitel.classList.toggle('titel-still', e.isIntersecting);
+      }, { root: rumpf }).observe(grossTitel);
+    }
   }
 
   leisteZeichnen();
