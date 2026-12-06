@@ -53,6 +53,14 @@ export function isoTag(wert = new Date()) {
   return `${d.getFullYear()}-${PAD(d.getMonth() + 1)}-${PAD(d.getDate())}`;
 }
 
+const WOCHENTAGE = ['Sonntag', 'Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag'];
+
+/** "Dienstag" zu einem ISO-Tag. */
+export function wochentag(iso) {
+  const d = new Date(`${iso}T12:00:00`);
+  return Number.isNaN(d.getTime()) ? '' : WOCHENTAGE[d.getDay()];
+}
+
 /** "heute", "morgen" oder TT.MM.JJJJ */
 export function tagName(iso) {
   const heute = isoTag();
@@ -350,7 +358,10 @@ export function fenster({ titel, rumpf, fuss, aufZu }) {
   // Fenster zu. Sonst bliebe eine graue Flaeche ueber der neuen Ansicht.
   addEventListener('hashchange', zu);
   const erstes = kasten.querySelector('input, select, textarea, button.knopf-haupt');
-  if (erstes) setTimeout(() => erstes.focus(), 40);
+  // Nur, wenn noch niemand ein Feld im Fenster gewaehlt hat. Sonst
+  // springt der Cursor zurueck ins erste Feld, waehrend man schon im
+  // zweiten tippt, und der Preis landet im Namen.
+  if (erstes) setTimeout(() => { if (!kasten.contains(document.activeElement)) erstes.focus(); }, 40);
   return zu;
 }
 

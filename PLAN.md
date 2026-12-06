@@ -450,3 +450,24 @@ Fuer den Kunden:
 Geprueft: 134 Tests gruen, Screenshots Desktop 1440 px und Handy 390 px,
 hell und dunkel, dazu der ganze Weg «fremder Truck traegt sich ein bis
 er in der Kundenliste steht».
+
+## Phase 12: Was im Alltag gefehlt haette (V22)
+
+- [x] **Standort fuer mehrere Tage.** Vorher liess sich nur heute und
+      morgen eintragen, jeden Tag von vorne. Jetzt: «Für weitere Tage»
+      uebernimmt einen Standort auf beliebige der naechsten 14 Tage
+      (belegte Plaetze sind gesperrt und angeschrieben), und «Weiteren
+      Tag eintragen» oeffnet jeden Tag nach morgen. Eintraege unter
+      «Später» lassen sich antippen und aendern.
+- [x] **Der Kunde hoert, wenn sein Essen bereit ist.** Ton und Vibration
+      bei angenommen, bereit und abgelehnt, solange die Bestellung oder
+      die Liste offen ist. Beim Oeffnen bleibt es still.
+- [x] **Cursor sprang im Fenster zurueck.** Wer schneller als 40 ms ins
+      zweite Feld tippte, schrieb den Preis in den Namen. Gefunden, weil
+      ein Test in einem von vier Laeufen scheiterte.
+
+Geprueft: 140 Tests gruen, beide neuen Fenster auf Handy hell und
+Desktop dunkel angeschaut.
+
+Weiterhin offen: Push bei geschlossener App, Online-Zahlung, Test auf
+einem echten iPhone, Bestellbedingungen rechtlich pruefen.

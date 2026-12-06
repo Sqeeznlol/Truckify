@@ -1,7 +1,7 @@
 // Truck-Portal: Bestellungen, Tagesmenü, Standort, Profil.
 
 import {
-  h, chf, frankenText, zuRappen, uhr, datum, isoTag, tagName, relativ, zeichen,
+  h, chf, frankenText, zuRappen, uhr, datum, isoTag, tagName, wochentag, relativ, zeichen,
   leerZustand, reihe, meldung, fenster, frage, begrenzen, teilen, appUrl
 } from './core.js';
 import { daten, mitDatenbank, STATUS_TEXT, OFFENE_STATUS, SPOT_ARTEN } from './data.js';
@@ -483,6 +483,7 @@ async function tabStandort(ctx, truck, rumpf) {
         ),
         h('div', { style: 'display:flex;gap:8px;flex-wrap:wrap' },
           h('button', { class: 'knopf knopf-rand', type: 'button', onclick: () => standortFenster(ctx, truck, tag, p, spots, alleplaene) }, 'Ändern'),
+          h('button', { class: 'knopf knopf-rand', type: 'button', onclick: () => uebernehmenFenster(ctx, truck, p, plaene, alleplaene) }, 'Für weitere Tage'),
           h('button', {
             class: 'knopf knopf-rot', type: 'button',
             onclick: async () => {
@@ -505,18 +506,121 @@ async function tabStandort(ctx, truck, rumpf) {
     rumpf.append(block);
   }
 
+  // Weitere Tage. Ohne das muesste ein Truck jeden Morgen von vorne
+  // anfangen, auch wenn er die ganze Woche am selben Ort steht.
   const spaeter = plaene.filter((p) => p.tag > isoTag(new Date(Date.now() + 86400000)));
+  const spaeterBlock = h('div', { class: 'block', style: 'gap:8px' }, h('h2', { class: 't3', text: 'Später' }));
   if (spaeter.length) {
     const karte = h('div', { class: 'feldkarte' });
     for (const p of spaeter) {
-      karte.append(reihe({ titel: datum(`${p.tag}T12:00:00`), text: `${p.adresse} · ${p.von} bis ${p.bis}` }));
+      karte.append(reihe({
+        titel: datum(`${p.tag}T12:00:00`),
+        text: `${p.adresse} · ${p.von} bis ${p.bis}`,
+        aufKlick: () => standortFenster(ctx, truck, p.tag, p, spots, alleplaene)
+      }));
     }
-    rumpf.append(h('div', { class: 'block', style: 'gap:8px' }, h('h2', { class: 't3', text: 'Später' }), karte));
+    spaeterBlock.append(karte);
+  } else {
+    spaeterBlock.append(h('p', { class: 'gedimmt', text: 'Für die Tage danach ist nichts eingetragen.' }));
   }
+  spaeterBlock.append(h('button', {
+    class: 'knopf knopf-rand', type: 'button',
+    onclick: () => standortFenster(ctx, truck, null, null, spots, alleplaene, plaene)
+  }, zeichen('plus'), 'Weiteren Tag eintragen'));
+  rumpf.append(spaeterBlock);
 }
 
-function standortFenster(ctx, truck, tag, bestehend, spots, alleplaene) {
-  const freiePlaetze = spots.filter((s) => {
+/** Die naechsten 14 Tage ab morgen, als ISO-Tage. */
+function naechsteTage(ab = 1, anzahl = 14) {
+  const liste = [];
+  for (let i = ab; i < ab + anzahl; i += 1) {
+    liste.push(isoTag(new Date(Date.now() + i * 86400000)));
+  }
+  return liste;
+}
+
+/**
+ * Einen bestehenden Standort auf weitere Tage uebernehmen. Ein Truck
+ * steht oft die ganze Woche am selben Ort; ohne das waere das jeden Tag
+ * dieselbe Eingabe.
+ */
+function uebernehmenFenster(ctx, truck, p, plaene, alleplaene) {
+  const gewaehlt = new Set();
+  const fehlerEl = h('p', { class: 'feld-fehler' });
+  const karte = h('div', { class: 'feldkarte' });
+
+  for (const tag of naechsteTage(1, 14)) {
+    if (tag === p.tag) continue;
+    const schon = plaene.find((x) => x.tag === tag);
+    const besetzt = p.spotId
+      && alleplaene.find((x) => x.spotId === p.spotId && x.tag === tag && x.truckId !== truck.id);
+    const haken = h('span', { class: 'reihe-haken' });
+    const zeile = reihe({
+      titel: `${wochentag(tag)}, ${datum(`${tag}T12:00:00`)}`,
+      text: besetzt ? 'Platz an diesem Tag schon vergeben'
+        : schon ? `Bisher: ${schon.adresse}` : 'Frei',
+      rechts: besetzt ? h('span', { class: 'marke marke-rot', text: 'Belegt' }) : haken,
+      aufKlick: besetzt ? null : () => {
+        if (gewaehlt.has(tag)) { gewaehlt.delete(tag); haken.replaceChildren(); }
+        else { gewaehlt.add(tag); haken.replaceChildren(zeichen('haken')); }
+      }
+    });
+    karte.append(zeile);
+  }
+
+  let zu;
+  const speichern = h('button', { class: 'knopf knopf-haupt', type: 'button', text: 'Übernehmen' });
+  speichern.addEventListener('click', async () => {
+    fehlerEl.textContent = '';
+    if (!gewaehlt.size) { fehlerEl.textContent = 'Zuerst mindestens einen Tag wählen'; return; }
+    let fertig = 0;
+    const schiefgelaufen = [];
+    for (const tag of [...gewaehlt].sort()) {
+      try {
+        await daten.planSpeichern(truck.id, {
+          tag, von: p.von, bis: p.bis, spotId: p.spotId || undefined,
+          adresse: p.adresse, lat: p.lat, lon: p.lon, ausverkauft: false
+        });
+        fertig += 1;
+      } catch (e) {
+        schiefgelaufen.push(`${datum(`${tag}T12:00:00`)}: ${e.message}`);
+      }
+    }
+    if (schiefgelaufen.length) { fehlerEl.textContent = schiefgelaufen.join(' · '); }
+    if (fertig) {
+      meldung(fertig === 1 ? 'Für einen weiteren Tag eingetragen' : `Für ${fertig} weitere Tage eingetragen`);
+      if (!schiefgelaufen.length) zu();
+      ctx.neuZeichnen();
+    }
+  });
+
+  zu = fenster({
+    titel: 'Für weitere Tage',
+    rumpf: h('div', { class: 'block' },
+      h('p', { class: 'gedimmt', text: `${p.adresse} · ${p.von} bis ${p.bis}` }),
+      karte,
+      fehlerEl
+    ),
+    fuss: [speichern]
+  });
+}
+
+function standortFenster(ctx, truck, tag, bestehend, spots, alleplaene, plaene = null) {
+  // Ohne Tag waehlt man ihn im Fenster: so kommt man auch an die Tage
+  // nach morgen heran.
+  const tagWahl = !tag ? h('select', { class: 'feld' }) : null;
+  if (tagWahl) {
+    for (const t of naechsteTage(2, 14)) {
+      const schon = (plaene || []).find((x) => x.tag === t);
+      tagWahl.append(h('option', {
+        value: t,
+        text: `${wochentag(t)}, ${datum(`${t}T12:00:00`)}${schon ? ' · schon eingetragen' : ''}`
+      }));
+    }
+    tag = tagWahl.value;
+    tagWahl.addEventListener('change', () => { tag = tagWahl.value; gewaehlterSpot = null; zeichnen(); });
+  }
+  const freiePlaetze = () => spots.filter((s) => {
     const belegt = alleplaene.find((p) => p.spotId === s.id && p.tag === tag && p.truckId !== truck.id);
     return !belegt;
   });
@@ -534,11 +638,12 @@ function standortFenster(ctx, truck, tag, bestehend, spots, alleplaene) {
   const zeichnen = () => {
     inhalt.replaceChildren();
     if (art === 'platz') {
-      if (!freiePlaetze.length) {
+      const frei = freiePlaetze();
+      if (!frei.length) {
         inhalt.append(h('p', { class: 'gedimmt klein', text: 'Für diesen Tag ist kein Platz des Betreibers mehr frei.' }));
       }
       const karte = h('div', { class: 'feldkarte' });
-      for (const s of freiePlaetze) {
+      for (const s of frei) {
         karte.append(reihe({
           titel: s.adresse,
           text: `${SPOT_ARTEN[s.art] || s.art} · ${s.personen} Personen vor Ort${s.strom ? ' · Strom' : ''}`,
@@ -602,8 +707,9 @@ function standortFenster(ctx, truck, tag, bestehend, spots, alleplaene) {
 
   zeichnen();
   zu = fenster({
-    titel: `Standort ${tagName(tag)}`,
+    titel: tagWahl ? 'Weiterer Tag' : `Standort ${tagName(tag)}`,
     rumpf: h('div', { class: 'block' },
+      tagWahl ? h('div', { class: 'feld-gruppe' }, h('label', { text: 'Tag' }), tagWahl) : null,
       h('div', { style: 'display:flex;gap:10px' },
         h('div', { class: 'feld-gruppe', style: 'flex:1 1 0' }, h('label', { text: 'Von' }), von),
         h('div', { class: 'feld-gruppe', style: 'flex:1 1 0' }, h('label', { text: 'Bis' }), bis)

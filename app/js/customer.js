@@ -12,6 +12,7 @@ import { schutzPruefen } from './schutz.js';
 import { anmeldeBlock, googleKnopf } from './anmeldung.js';
 import { miniKarte, routeUrl, SCHWEIZ } from './map.js';
 import { konfig, impressumVollstaendig } from './konfig.js';
+import { statusWechselPruefen, signalZuruecksetzen } from './signal.js';
 
 const NAH = 25000; // bis hier gilt ein Truck als in der Nähe
 
@@ -1085,6 +1086,7 @@ export async function ansichtBestellung(ctx, id) {
   try { b = await daten.bestellung(id); }
   catch (e) { return fehlerAnsicht(ctx, 'Bestellung nicht gefunden', e.message); }
 
+  statusWechselPruefen([b]);
   const truck = await daten.truck(b.truckId).catch(() => null);
   const plan = truck ? (await daten.planFuerTruck(b.truckId)).find((p) => p.tag === b.tag) : null;
   const abgebrochen = ['abgelehnt', 'storniert'].includes(b.status);
@@ -1222,6 +1224,9 @@ export async function ansichtBestellungen(ctx) {
     };
   }
   const alle = await daten.meineBestellungen();
+  // Wer auf sein Essen wartet, soll den Wechsel hoeren und nicht alle
+  // zehn Sekunden hinschauen muessen.
+  statusWechselPruefen(alle);
   const offene = alle.filter((b) => OFFENE_STATUS.includes(b.status));
   const alte = alle.filter((b) => !OFFENE_STATUS.includes(b.status));
   const wurzel = h('div', { class: 'block' });
@@ -1290,7 +1295,7 @@ export async function ansichtProfil(ctx) {
             reihe({
               titel: 'Abmelden',
               pfeil: true,
-              aufKlick: async () => { await daten.abmelden(); meldung('Abgemeldet'); ctx.neuZeichnen(); }
+              aufKlick: async () => { signalZuruecksetzen(); await daten.abmelden(); meldung('Abgemeldet'); ctx.neuZeichnen(); }
             })
           )
         : h('div', { class: 'block', style: 'gap:10px;max-width:420px' },

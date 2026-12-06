@@ -67,4 +67,29 @@ export function neueBestellungPruefen(bestellungen) {
 /** Beim Wechsel des Trucks oder beim Abmelden zurücksetzen. */
 export function signalZuruecksetzen() {
   bekannt = null;
+  bekannteStatus = null;
+}
+
+// Dasselbe fuer die Kundenseite: Wer wartet, soll nicht dauernd aufs
+// Telefon schauen muessen. Eigener Speicher, sonst wuerden sich Truck
+// und Kunde gegenseitig loeschen.
+let bekannteStatus = null;
+
+/**
+ * Meldet, wenn eine eigene Bestellung seit dem letzten Aufruf einen
+ * neuen Status hat. Beim ersten Zeichnen wird nur gemerkt.
+ */
+export function statusWechselPruefen(bestellungen) {
+  const jetzt = new Map(bestellungen.map((b) => [b.id, b.status]));
+  if (bekannteStatus === null) { bekannteStatus = jetzt; return null; }
+  let gewechselt = null;
+  for (const [id, status] of jetzt) {
+    const vorher = bekannteStatus.get(id);
+    if (vorher && vorher !== status) gewechselt = status;
+  }
+  bekannteStatus = jetzt;
+  // Nur die Wechsel, die den Kunden betreffen. "abgeholt" merkt er selbst.
+  if (!['angenommen', 'bereit', 'abgelehnt'].includes(gewechselt)) return null;
+  signalGeben();
+  return gewechselt;
 }

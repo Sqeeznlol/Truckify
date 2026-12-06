@@ -74,6 +74,62 @@ test.describe('Truck-Portal', () => {
       .toContainText('Aus', { timeout: 15000 });
   });
 
+  // Ein Truck steht oft die ganze Woche am selben Ort. Muesste er das
+  // jeden Morgen neu eintragen, wuerde er es bald lassen.
+  test('Ein Standort lässt sich auf weitere Tage übernehmen', async ({ page }) => {
+    await alsTruck(page);
+    await page.getByRole('tab', { name: 'Standort' }).click();
+    await page.getByRole('button', { name: 'Für weitere Tage' }).first().click();
+
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible();
+    const frei = dialog.locator('.reihe', { hasText: 'Frei' });
+    await frei.nth(0).click();
+    await frei.nth(1).click();
+    await dialog.getByRole('button', { name: 'Übernehmen' }).click();
+
+    await expect(page.getByText('Für 2 weitere Tage eingetragen')).toBeVisible();
+    const spaeter = page.getByRole('heading', { name: 'Später' })
+      .locator('xpath=following-sibling::div[1]');
+    await expect(spaeter.locator('.reihe')).toHaveCount(2);
+  });
+
+  test('Ein Tag nach morgen lässt sich eintragen', async ({ page }) => {
+    await alsTruck(page);
+    await page.getByRole('tab', { name: 'Standort' }).click();
+    await page.getByRole('button', { name: 'Weiteren Tag eintragen' }).click();
+
+    const dialog = page.getByRole('dialog');
+    await expect(dialog).toBeVisible();
+    // 14 Tage zur Auswahl, der erste ist uebermorgen.
+    await expect(dialog.locator('select').first().locator('option')).toHaveCount(14);
+    await dialog.locator('select').first().selectOption({ index: 2 });
+    await dialog.locator('.reihe').first().click();
+    await dialog.getByRole('button', { name: 'Speichern' }).click();
+
+    await expect(page.getByText('Standort gespeichert')).toBeVisible();
+    const spaeter = page.getByRole('heading', { name: 'Später' })
+      .locator('xpath=following-sibling::div[1]');
+    await expect(spaeter.locator('.reihe')).toHaveCount(1);
+  });
+
+  test('Der Kunde hört, wenn seine Bestellung bereit ist, aber nicht beim Öffnen', async ({ page }) => {
+    await page.goto('/index.html');
+    const folge = await page.evaluate(async () => {
+      const s = await import('./js/signal.js');
+      s.signalZuruecksetzen();
+      return [
+        s.statusWechselPruefen([{ id: 'a', status: 'neu' }]),
+        s.statusWechselPruefen([{ id: 'a', status: 'neu' }]),
+        s.statusWechselPruefen([{ id: 'a', status: 'angenommen' }]),
+        s.statusWechselPruefen([{ id: 'a', status: 'bereit' }]),
+        s.statusWechselPruefen([{ id: 'a', status: 'abgeholt' }]),
+        s.statusWechselPruefen([{ id: 'a', status: 'abgeholt' }, { id: 'b', status: 'bereit' }])
+      ];
+    });
+    expect(folge).toEqual([null, null, 'angenommen', 'bereit', null, null]);
+  });
+
   test('Gericht anlegen, ändern und löschen', async ({ page }) => {
     await alsTruck(page);
     await page.getByRole('tab', { name: 'Tagesmenü' }).click();
