@@ -74,7 +74,7 @@ Geprüft am 05.12.2026: 92 Tests laufen durch, die Regeltests der Datenbank best
 - [x] Merken: Ein Truck lässt sich merken, gemerkte stehen in einem eigenen Abschnitt zuoberst. Liegt im Gerät, nicht in der Datenbank.
 - [x] Teilen: Auf der Truck-Seite «Teilen», im Portal «Dein Link» mit Teilen und Kopieren. Damit kann ein Truck seine Seite selbst verbreiten.
 - [x] Als App installieren: Knopf im Profil, wo der Browser das anbietet, sonst der Hinweis für iPhone.
-- [ ] QR-Code zum Ausdrucken. Nicht gebaut: ohne fremde Bibliothek müsste der Code selbst gerechnet werden, und ohne Lesegerät zum Gegenprüfen wäre nicht sicher, dass er scannt. Bis dahin reicht der Link.
+- [x] QR-Code zum Ausdrucken (V28). Eigener Encoder in `app/js/qr.js` (Byte-Modus, Korrektur M, Version 1 bis 10). Gegengelesen mit OpenCV: 7 Prüftexte bis 200 Zeichen mit Umlauten, dazu der Code im Portal und auf dem gedruckten Aushang. Im Portal unter Profil, Knopf «Aushang drucken» gibt ein A4-Blatt mit Name, QR-Code und Link. Noch nicht mit einer echten Handykamera gescannt.
 
 Erfolg: Ein Gast findet in einer langen Liste in wenigen Sekunden das Richtige, und ein Truck kann seinen eigenen Link weitergeben.
 

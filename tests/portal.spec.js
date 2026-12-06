@@ -300,6 +300,20 @@ test.describe('Truck-Portal', () => {
     expect(link).toContain('#/truck/');
     await expect(page.getByRole('button', { name: 'Kopieren' })).toBeVisible();
   });
+
+  test('QR-Code und Aushang zum Drucken', async ({ page }) => {
+    await alsTruck(page);
+    await page.getByRole('tab', { name: 'Profil' }).click();
+    await expect(page.locator('.qr-bild svg')).toBeVisible({ timeout: 15000 });
+    // Drucken nicht wirklich ausloesen, nur pruefen, was gedruckt wuerde.
+    await page.evaluate(() => { window.print = () => { window.__gedruckt = true; }; });
+    await page.getByRole('button', { name: 'Aushang drucken' }).click();
+    expect(await page.evaluate(() => window.__gedruckt)).toBe(true);
+    await page.emulateMedia({ media: 'print' });
+    await expect(page.locator('#druck .druck-qr svg')).toBeVisible();
+    await expect(page.locator('#druck .druck-url')).toContainText('#/truck/');
+    await expect(page.locator('#seite')).toBeHidden();
+  });
 });
 
 test.describe('Verwaltung', () => {

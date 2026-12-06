@@ -899,6 +899,27 @@ body[data-art='handy'] #breitseite { display: none; }
 
 .gitter { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
 
+/* QR-Code im Portal und der Aushang zum Ausdrucken */
+.qr-zeile { display: flex; gap: 16px; align-items: center; margin-top: 8px; }
+.qr-bild { flex: 0 0 auto; width: 120px; height: 120px; border-radius: var(--r-s); overflow: hidden; box-shadow: inset 0 0 0 1px var(--linie); }
+.qr-bild svg { width: 100%; height: 100%; display: block; }
+.qr-zeile .knopf { align-self: flex-start; }
+#druck { display: none; }
+@media print {
+  @page { size: A4; margin: 18mm; }
+  body > *:not(#druck) { display: none !important; }
+  html, body { background: #fff !important; }
+  #druck {
+    display: flex !important; flex-direction: column; align-items: center; gap: 6mm;
+    color: #000; font-family: Inter, system-ui, sans-serif; text-align: center;
+  }
+  .druck-name { font-size: 40pt; font-weight: 700; letter-spacing: -0.02em; line-height: 1.1; margin-top: 10mm; }
+  .druck-zeile { font-size: 18pt; }
+  .druck-qr svg { width: 120mm; height: 120mm; display: block; }
+  .druck-url { font-size: 11pt; color: #444; word-break: break-all; }
+  .druck-marke { font-size: 14pt; font-weight: 700; margin-top: 8mm; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }

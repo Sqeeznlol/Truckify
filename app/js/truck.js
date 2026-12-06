@@ -9,6 +9,7 @@ import { emailAnmeldung, truckFehltKarte, googleKnopf, truckAnlegenFenster } fro
 import { miniKarte, wahlKarte } from './map.js';
 import { bildAufbereiten, vorschauWeg } from './foto.js';
 import { pushSchalter } from './push.js';
+import { qrSvg } from './qr.js';
 import { neueBestellungPruefen, tonAn, tonSetzen, signalGeben, signalZuruecksetzen } from './signal.js';
 
 const TABS = [
@@ -910,6 +911,42 @@ function linkBlock(truck) {
           catch { meldung('Kopieren hat nicht geklappt', 'fehler'); }
         }
       }, 'Kopieren')
+    ),
+    qrBlock(truck, url)
+  );
+}
+
+/** QR-Code zum Link, dazu ein Aushang zum Ausdrucken fuer den Truck. */
+function qrBlock(truck, url) {
+  let svg;
+  try { svg = qrSvg(url, { groesse: 168 }); } catch { return null; }
+  const bild = h('div', { class: 'qr-bild' });
+  bild.innerHTML = svg; // selbst erzeugt, enthaelt keinen fremden Text
+
+  const drucken = () => {
+    let halter = document.getElementById('druck');
+    if (!halter) {
+      halter = h('div', { id: 'druck', 'aria-hidden': 'true' });
+      document.body.append(halter);
+    }
+    const qr = h('div', { class: 'druck-qr' });
+    qr.innerHTML = qrSvg(url, { groesse: 420 });
+    halter.replaceChildren(
+      h('div', { class: 'druck-name', text: truck.name }),
+      h('div', { class: 'druck-zeile', text: 'Menü ansehen, vorbestellen, abholen.' }),
+      qr,
+      h('div', { class: 'druck-zeile', text: 'Mit der Handykamera scannen' }),
+      h('div', { class: 'druck-url', text: url.replace(/^https?:\/\//, '') }),
+      h('div', { class: 'druck-marke', text: 'Truckify' })
+    );
+    window.print();
+  };
+
+  return h('div', { class: 'qr-zeile' },
+    bild,
+    h('div', { class: 'block', style: 'gap:8px' },
+      h('p', { class: 'klein gedimmt', text: 'Für die Theke oder das Fenster: Wer scannt, landet direkt auf deiner Seite und kann vorbestellen.' }),
+      h('button', { class: 'knopf knopf-rand', type: 'button', onclick: drucken }, 'Aushang drucken')
     )
   );
 }
