@@ -201,7 +201,7 @@ function obenBauen() {
     class: 'oben-ort', type: 'button', onclick: () => standortFenster(ctx)
   });
   const feld = h('input', {
-    class: 'feld', type: 'search', placeholder: 'Truck, Küche oder Gericht suchen',
+    class: 'feld', type: 'search', placeholder: 'Truck oder Gericht suchen',
     autocomplete: 'off', 'aria-label': 'Trucks durchsuchen', maxlength: '80'
   });
   feld.value = suchText();
@@ -233,7 +233,8 @@ function obenZeichnen() {
   const name = router.jetzt().name;
   const o = zustand.get().ort;
   oben.ort.replaceChildren(zeichen('standort', 16),
-    h('span', { class: 'kappen', text: o ? (o.name || 'Mein Standort') : 'Standort wählen' }));
+    h('span', { class: 'kappen', text: o ? (o.name || 'Mein Standort') : 'Standort' }),
+    h('span', { class: 'oben-pfeil' }, zeichen('runter', 14)));
   oben.ort.setAttribute('aria-label', o ? `Standort: ${o.name || 'Mein Standort'}, ändern` : 'Standort wählen');
 
   oben.bestellungen.setAttribute('aria-current', name === 'bestellungen' || name === 'bestellung' ? 'page' : 'false');

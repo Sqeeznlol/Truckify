@@ -122,8 +122,10 @@ export async function ansichtEntdecken(ctx) {
       morgen.length
         ? 'Für heute hat sich kein Truck eingetragen. Morgen sind wieder welche unterwegs.'
         : 'Für heute hat sich kein Truck eingetragen. Morgen wieder vorbeischauen.',
+      // Steht heute und morgen keiner da, ist das der wichtigste Weg auf
+      // der Seite: Trucks gewinnen. Dann ist der Knopf der Hauptknopf.
       h('button', {
-        class: 'knopf knopf-rand', type: 'button',
+        class: `knopf ${morgen.length ? 'knopf-rand' : 'knopf-haupt'}`, type: 'button',
         onclick: () => ctx.router.geh('portal')
       }, 'Ich habe einen Truck')
     ));

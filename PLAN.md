@@ -585,3 +585,21 @@ Vorlage war ein Screenshot von Uber Eats (Abholen) am Desktop.
 - Entscheid: Warenkorb und Bestellung bleiben am Desktop einspaltig in der
       Liste, rechts die Karte mit dem Truck. So macht es Uber Eats auch, eine
       zweite Spalte braucht es nicht.
+
+## Phase 17: Rueckmeldung nach dem ersten Blick auf die echte Seite (V29)
+
+- [x] Kopfleiste auf Tablet und schmalem Laptop (720 bis 900 px): Hell/Dunkel
+      und Bestellungen fallen dort weg (beides im Profil), Standort heisst
+      kurz «Standort» mit Pfeil nach unten, Suche kuerzer beschriftet.
+      Vorher wurden Suche und Standort abgeschnitten.
+- [x] Handy: Karten-Knoepfe und Ersatzkarte halten Abstand zur Notch
+      (safe-area-inset-top). Der Quellenhinweis tat das schon.
+- [x] Blatt auf dem Handy: Schatten nach oben, klare Kante zur Karte.
+- [x] Leerer Zustand: Steht heute und morgen kein Truck da, ist «Ich habe
+      einen Truck» der Hauptknopf (gefuellt). Abstand zum Text 24 px.
+- [x] Quellenhinweis der Karte im Dunkeln mit dunklem Kasten.
+- Entscheid: Kein Bild oder Symbol im leeren Zustand (Designregel: keine
+      Icons als Dekoration). Handy behaelt die Leiste unten, Desktop die
+      Leiste oben, wie bei Uber Eats. Anmelden und Hell/Dunkel stehen auf
+      dem Handy im Profil, der Warenkorb erscheint als Balken, sobald etwas
+      drin liegt. Die dunkle Karte wechselt schon mit.

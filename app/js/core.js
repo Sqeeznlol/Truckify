@@ -181,6 +181,7 @@ export function leeren(el) {
 const ZEICHEN = {
   zurueck: 'M15 19l-7-7 7-7',
   weiter: 'M9 5l7 7-7 7',
+  runter: 'M7 10l5 5 5-5',
   schliessen: 'M6 6l12 12M18 6L6 18',
   suchen: 'M11 19a8 8 0 100-16 8 8 0 000 16zM21 21l-4.3-4.3',
   standort: 'M12 2v3M12 19v3M2 12h3M19 12h3M12 16a4 4 0 100-8 4 4 0 000 8z',

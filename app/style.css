@@ -377,6 +377,8 @@ body[data-art='handy'] .chip { min-height: var(--tipp); }
   display: flex; flex-direction: column; align-items: center; justify-content: center;
   gap: 8px; padding: 48px 24px; text-align: center;
 }
+/* Raster 8 / 24: Titel und Text gehoeren zusammen, die Aktion steht ab. */
+.leer > .knopf { margin-top: 16px; }
 .leer .t3 { max-width: 22ch; }
 /* Ist nichts da, steht der Hinweis in der Mitte der freien Flaeche und
    nicht oben unter einem Meer von Weiss. */
@@ -582,6 +584,10 @@ body[data-art='handy'] .chip { min-height: var(--tipp); }
 }
 
 .maplibregl-ctrl-attrib { font-size: 10px !important; }
+/* Im Dunkeln ein dunkler Kasten, sonst leuchtet ein weisser Streifen
+   ueber der dunklen Karte. Der Text bleibt lesbar. */
+html[data-thema='dunkel'] .maplibregl-ctrl-attrib { background: rgba(22, 22, 26, 0.92) !important; color: var(--fg) !important; }
+html[data-thema='dunkel'] .maplibregl-ctrl-attrib-button { filter: invert(1); background-color: transparent !important; }
 .maplibregl-ctrl-attrib a { color: var(--fg-2) !important; }
 .maplibregl-ctrl-bottom-right { z-index: 1; }
 /* Auf dem Handy deckt das Blatt den unteren Rand zu. Die Nennung von
@@ -686,7 +692,9 @@ body[data-art='handy'] #seite > * { pointer-events: auto; }
   height: 100%;
   background: var(--bg);
   border-radius: var(--r-xl) var(--r-xl) 0 0;
-  box-shadow: var(--schatten-l);
+  /* Der Schatten faellt nach oben auf die Karte, sonst verschwimmt die
+     Kante zwischen Karte und Blatt. */
+  box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.12), 0 -0.5px 0 var(--linie-stark);
   transform: translateY(var(--blatt-y, 55%));
   transition: transform 0.3s cubic-bezier(0.32, 0.72, 0, 1);
   touch-action: none;
@@ -729,7 +737,7 @@ body[data-art='handy'] #blatt[data-stufe='gross'] { --blatt-y: 0%; }
 #leiste a svg { width: 23px; height: 23px; }
 #leiste a[aria-current='page'] { color: var(--fg); }
 
-body[data-art='handy'] .karte-knoepfe { right: 12px; top: 12px; }
+body[data-art='handy'] .karte-knoepfe { right: 12px; top: calc(12px + env(safe-area-inset-top)); }
 body[data-art='handy'] .sicht-pad { padding: 0 var(--pad); }
 body[data-art='handy'] #seite { display: none; }
 body[data-art='handy'] #vollseite[hidden] { display: none; }
@@ -817,6 +825,7 @@ body[data-breit='ja'] #oben { visibility: hidden; }
   font: inherit; font-size: var(--klein); font-weight: 580; cursor: pointer; flex: 0 1 auto; min-width: 0;
 }
 .oben-ort:hover { background: var(--bg-3); }
+.oben-ort .oben-pfeil { flex: 0 0 auto; color: var(--fg-2); margin-left: -2px; }
 .oben-suche { flex: 1 1 auto; max-width: 560px; min-width: 160px; }
 .oben-suche .feld { min-height: 44px; border-radius: 999px; }
 .oben-rechts { display: flex; align-items: center; gap: 4px; margin-left: auto; flex: 0 0 auto; }
@@ -828,8 +837,17 @@ body[data-breit='ja'] #oben { visibility: hidden; }
 .oben-link:hover, .oben-korb:hover { background: var(--bg-2); }
 .oben-link[aria-current='page'], .oben-korb[aria-current='page'] { background: var(--bg-2); }
 .oben-korb-voll, .oben-korb-voll:hover, .oben-korb-voll[aria-current='page'] { background: var(--fg); color: var(--bg); }
+/* Schmale Laptops und Tablets: zuerst faellt weg, was es auch anderswo
+   gibt. Bestellungen stehen im Profil, Hell und Dunkel ebenso. */
 @media (max-width: 1080px) {
   .oben-link:first-child { display: none; }
+}
+@media (max-width: 900px) {
+  body[data-art='desktop'] #oben { gap: 8px; padding: 0 12px 0 16px; }
+  .oben-rechts .knopf-rund { display: none; }
+  .oben-ort { max-width: 150px; padding: 0 12px; }
+  .oben-suche { min-width: 120px; }
+  .oben-link, .oben-korb { padding: 0 10px; }
 }
 
 /* Kacheln der Trucks auf dem Desktop */
@@ -1057,8 +1075,8 @@ html[data-thema='dunkel'] .ersatz-karte {
   z-index: 2; min-height: 38px; padding: 0 16px; background: var(--flaeche);
 }
 /* Auf dem Handy liegt unten das Blatt, darum stehen Knoepfe oben. */
-body[data-art='handy'] .ersatz-nochmals { bottom: auto; top: 16px; left: 16px; transform: none; }
-body[data-art='handy'] .ersatz-zoomleiste { bottom: auto; top: 16px; }
+body[data-art='handy'] .ersatz-nochmals { bottom: auto; top: calc(16px + env(safe-area-inset-top)); left: 16px; transform: none; }
+body[data-art='handy'] .ersatz-zoomleiste { bottom: auto; top: calc(16px + env(safe-area-inset-top)); }
 /* Auf dem Handy deckt das Blatt den unteren Rand zu, darum oben links
    unter dem Knopf "Karte laden". */
-body[data-art='handy'] .ersatz-quelle { bottom: auto; top: 62px; right: auto; left: 16px; }
+body[data-art='handy'] .ersatz-quelle { bottom: auto; top: calc(62px + env(safe-area-inset-top)); right: auto; left: 16px; }
