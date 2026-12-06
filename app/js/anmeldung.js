@@ -131,7 +131,9 @@ export function truckAnlegenFenster(ctx, fertig) {
       h('div', { class: 'feld-gruppe' }, h('label', { text: 'Telefon' }), telefon),
       h('div', { class: 'feld-gruppe' }, h('label', { text: 'Beschreibung' }), beschreibung),
       fehlerEl,
-      h('p', { class: 'klein gedimmt', text: 'Der Betreiber prüft den Eintrag, danach ist der Truck öffentlich sichtbar.' })
+      h('p', { class: 'klein gedimmt', text: mitDatenbank
+        ? 'Der Betreiber prüft den Eintrag, danach ist der Truck öffentlich sichtbar.'
+        : 'Ohne Datenbank ist der Truck sofort sichtbar. In der echten App prüft der Betreiber zuerst.' })
     ),
     fuss: speichern
   });

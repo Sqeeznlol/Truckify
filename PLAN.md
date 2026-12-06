@@ -408,3 +408,45 @@ Fehler.
 
 Geprueft: 126 Tests gruen, Screenshots Desktop 1440 px und Handy 390 px,
 hell und dunkel, mit Kacheln und ohne.
+
+## Phase 11: Benutzbar fuer Fremde (V21)
+
+Die App lief, aber nur mit Beispiel-Trucks und nur fuer heute. Ein
+fremder Truck haette nicht gewusst, wo er anfangen soll, und ein Kunde
+nicht, was ihn beim Bestellen erwartet.
+
+Fuer den Truck:
+
+- [x] Das Portal fuehrt nicht mehr mit einer Liste fremder Trucks ein,
+      sondern mit «Eigenen Truck eintragen». Die Beispiele stehen
+      darunter als «Oder einen Beispiel-Truck ansehen».
+- [x] **Erste Schritte** ueber den Tabs: Gerichte anlegen, Tagesmenue
+      heute, Standort, Telefon. Zaehlt mit, wie viele erledigt sind, und
+      verschwindet, sobald alles steht. Jede Zeile springt an die
+      richtige Stelle.
+- [x] Ein neu angelegtes verfuegbares Gericht kommt sofort ins Angebot
+      von heute. Vorher waren es zwei Schritte, die niemand erwartet.
+- [x] Zeiten als Auswahl in 15-Minuten-Schritten statt `input type=time`.
+      Das Zeitfeld des Browsers zeigte je nach Sprache «02:00 PM».
+- [x] Ton und Vibration bei neuer Bestellung, solange das Portal offen
+      ist (`app/js/signal.js`). Im Portal abschaltbar. Push kommt
+      spaeter, bis dahin ist das der einzige Hinweis.
+- [x] Die Verwaltung zeigt neue, noch nicht geprueft Trucks zuoberst.
+
+Fuer den Kunden:
+
+- [x] **Morgen unterwegs** unter der Liste von heute. Wer am Abend
+      schaut, sieht nicht mehr eine leere Seite.
+- [x] Der naechste Standort steht auf der Truck-Seite («Morgen hier»).
+- [x] Abholzeiten mit Abstand statt nur Uhrzeit: «so bald wie moeglich»,
+      «in 20 Min.».
+- [x] Vorname aus dem Konto vorausgefuellt.
+- [x] Zahlungsarten des Trucks stehen im Warenkorb, bevor man bestellt.
+- [x] **Bestellbedingungen** als eigene Seite, verlinkt direkt ueber dem
+      Bestellknopf und im Profil. Vertrag mit dem Truck, Bezahlen vor
+      Ort, Abholen, Stornieren, Ablehnung, Preise inkl. MwSt.
+      Rechtlich noch nicht geprueft, der Hinweis steht auf der Seite.
+
+Geprueft: 134 Tests gruen, Screenshots Desktop 1440 px und Handy 390 px,
+hell und dunkel, dazu der ganze Weg «fremder Truck traegt sich ein bis
+er in der Kundenliste steht».

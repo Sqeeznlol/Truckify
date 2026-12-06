@@ -64,7 +64,13 @@ const filter = { text: '', nurOffen: false, kueche: '' };
 export async function ansichtEntdecken(ctx) {
   const { zustand, router } = ctx;
   const tag = isoTag();
-  const eintraege = await daten.entdecken(tag);
+  const morgenTag = isoTag(new Date(Date.now() + 86400000));
+  // Wer abends schaut, will wissen, wer morgen kommt. Die Trucks tragen
+  // das im Portal schon ein, nur sah es bisher niemand.
+  const [eintraege, morgenRoh] = await Promise.all([
+    daten.entdecken(tag),
+    daten.entdecken(morgenTag)
+  ]);
   const ort = zustand.get().ort;
 
   const mitWeg = eintraege.map((e) => ({
@@ -83,17 +89,33 @@ export async function ansichtEntdecken(ctx) {
 
   const mitStandort = mitWeg.filter((e) => e.plan);
 
+  const morgen = morgenRoh
+    .filter((e) => e.plan)
+    .map((e) => ({
+      ...e,
+      meter: ort && e.plan ? distanz(ort, { lat: e.plan.lat, lon: e.plan.lon }) : null
+    }))
+    .sort((a, b) => (a.plan.von || '').localeCompare(b.plan.von || '')
+      || a.truck.name.localeCompare(b.truck.name, 'de-CH'));
+
   const wurzel = h('div', { class: 'block' });
 
   if (!mitStandort.length) {
     wurzel.append(leerZustand(
       'Heute steht kein Truck',
-      'Für heute hat sich kein Truck eingetragen. Morgen wieder vorbeischauen.',
+      morgen.length
+        ? 'Für heute hat sich kein Truck eingetragen. Morgen sind wieder welche unterwegs.'
+        : 'Für heute hat sich kein Truck eingetragen. Morgen wieder vorbeischauen.',
       h('button', {
         class: 'knopf knopf-rand', type: 'button',
         onclick: () => ctx.router.geh('portal')
       }, 'Ich habe einen Truck')
     ));
+    if (morgen.length) {
+      wurzel.append(h('div', { class: 'block', style: 'gap:4px;margin:20px 0 10px' },
+        h('h2', { class: 't3', text: 'Morgen unterwegs' })));
+      wurzel.append(truckListe(morgen, ctx, { morgen: true }));
+    }
     korbBalken(wurzel, router);
     return {
       art: 'entdecken', titel: 'Truckify', el: wurzel, kartenPunkte: []
@@ -104,14 +126,18 @@ export async function ansichtEntdecken(ctx) {
     .sort((a, b) => a.localeCompare(b, 'de-CH'));
   if (filter.kueche && !kuechen.includes(filter.kueche)) filter.kueche = '';
 
-  const passt = (e) => {
-    if (filter.nurOffen && !e.offen) return false;
+  const passtOhneOffen = (e) => {
     if (filter.kueche && e.truck.kueche !== filter.kueche) return false;
     const t = filter.text.trim().toLowerCase();
     if (!t) return true;
     const heu = [e.truck.name, e.truck.kueche, ...e.menuVorschau.map((m) => m.name)]
       .join(' ').toLowerCase();
     return t.split(/\s+/).every((w) => heu.includes(w));
+  };
+
+  const passt = (e) => {
+    if (filter.nurOffen && !e.offen) return false;
+    return passtOhneOffen(e);
   };
 
   const titelZeile = h('h2', { class: 't2', text: ort ? 'In der Nähe' : 'Heute unterwegs' });
@@ -218,6 +244,14 @@ export async function ansichtEntdecken(ctx) {
       }
     }
 
+    // Wer am Abend schaut, sieht sonst nur eine leere Liste. Morgen steht
+    // schon fest, der Truck hat es im Portal eingetragen.
+    const morgenSichtbar = morgen.filter(passtOhneOffen);
+    if (morgenSichtbar.length) {
+      listeHalter.append(abschnitt('Morgen unterwegs', 'Bestellen geht am Tag selbst'));
+      listeHalter.append(truckListe(morgenSichtbar, ctx, { morgen: true }));
+    }
+
     // Die Karte zeigt genau das, was in der Liste steht.
     ctx.kartePunkte?.(sichtbar.map(kartenPunkt));
   }
@@ -257,6 +291,14 @@ function ortKurz(adresse) {
   const teil = String(adresse).split(',').map((t) => t.trim()).filter(Boolean).pop();
   if (!teil) return null;
   return teil.replace(/^\d{4}\s+/, '') || null;
+}
+
+/** Namen der Zahlungsarten, wie sie der Kunde lesen soll. */
+const ZAHLUNG_NAMEN = { bar: 'Bargeld', twint: 'Twint', karte: 'Karte' };
+
+/** "morgen" wird zu "Morgen", damit es am Zeilenanfang stehen kann. */
+function grossAnfang(text) {
+  return text ? text.charAt(0).toUpperCase() + text.slice(1) : text;
 }
 
 /** Merken und Teilen auf der Truck-Seite. */
@@ -310,13 +352,13 @@ function kartenPunkt(e) {
   };
 }
 
-function truckListe(eintraege, ctx) {
+function truckListe(eintraege, ctx, wahl = {}) {
   const liste = h('div', { class: 'truck-liste' });
-  for (const e of eintraege) liste.append(truckReihe(e, ctx));
+  for (const e of eintraege) liste.append(truckReihe(e, ctx, wahl));
   return liste;
 }
 
-function truckReihe(e, ctx) {
+function truckReihe(e, ctx, { morgen = false } = {}) {
   const { truck, plan, offen, meter, menuVorschau, abPreis } = e;
   const bis = plan ? `bis ${plan.bis}` : '';
   const stueck = [
@@ -326,8 +368,8 @@ function truckReihe(e, ctx) {
   ].filter(Boolean);
 
   return h('button', {
-    class: 'truck-reihe', type: 'button',
-    'aria-current': ctx.zustand.get().gewaehlt === truck.id ? 'true' : null,
+    class: `truck-reihe${morgen ? ' truck-reihe-morgen' : ''}`, type: 'button',
+    'aria-current': !morgen && ctx.zustand.get().gewaehlt === truck.id ? 'true' : null,
     dataset: { truck: truck.id },
     onclick: () => ctx.router.geh(`truck/${truck.id}`),
     onmouseenter: () => ctx.karteWaehlen?.(truck.id),
@@ -348,12 +390,14 @@ function truckReihe(e, ctx) {
       ),
       menuVorschau.length
         ? h('div', { class: 'truck-menu kappen', text: menuVorschau.map((m) => m.name).join(', ') })
-        : h('div', { class: 'truck-menu gedimmt-2', text: 'Kein Tagesmenü eingetragen' }),
+        : h('div', { class: 'truck-menu gedimmt-2', text: morgen ? 'Menü noch offen' : 'Kein Tagesmenü eingetragen' }),
       h('div', { class: 'truck-marken' },
-        offen
-          ? h('span', { class: 'marke marke-offen' }, h('span', { class: 'punkt' }), `Offen ${bis}`)
-          : h('span', { class: 'marke' }, plan ? `${plan.von} bis ${plan.bis}` : 'Heute geschlossen'),
-        plan?.ausverkauft ? h('span', { class: 'marke marke-rot', text: 'Ausverkauft' }) : null,
+        morgen
+          ? h('span', { class: 'marke' }, plan ? `Morgen ${plan.von} bis ${plan.bis}` : 'Morgen unterwegs')
+          : offen
+            ? h('span', { class: 'marke marke-offen' }, h('span', { class: 'punkt' }), `Offen ${bis}`)
+            : h('span', { class: 'marke' }, plan ? `${plan.von} bis ${plan.bis}` : 'Heute geschlossen'),
+        !morgen && plan?.ausverkauft ? h('span', { class: 'marke marke-rot', text: 'Ausverkauft' }) : null,
         abPreis !== null ? h('span', { class: 'marke', text: `ab ${chf(abPreis)}` }) : null
       )
     )
@@ -560,7 +604,17 @@ export async function ansichtTruck(ctx, truckId) {
           class: 'knopf knopf-rand knopf-breit',
           href: routeUrl({ lat: plan.lat, lon: plan.lon, adresse: plan.adresse }),
           target: '_blank', rel: 'noopener noreferrer'
-        }, zeichen('karte'), 'Route anzeigen')
+        }, zeichen('karte'), 'Route anzeigen'),
+        // Wo der Truck als Naechstes steht. Wer heute nicht hinkommt,
+        // plant damit den naechsten Tag.
+        naechster
+          ? h('div', { class: 'feldkarte' },
+            reihe({
+              titel: `${grossAnfang(tagName(naechster.tag))} hier`,
+              text: `${naechster.adresse} · ${naechster.von} bis ${naechster.bis}`
+            })
+          )
+          : null
       )
     );
     if (kartenHalter) {
@@ -666,8 +720,7 @@ export async function ansichtTruck(ctx, truckId) {
   // Angaben
   const angaben = h('div', { class: 'feldkarte' });
   if (truck.zahlung?.length) {
-    const namen = { bar: 'Bargeld', twint: 'Twint', karte: 'Karte' };
-    angaben.append(reihe({ titel: 'Zahlung vor Ort', text: truck.zahlung.map((z) => namen[z] || z).join(', ') }));
+    angaben.append(reihe({ titel: 'Zahlung vor Ort', text: truck.zahlung.map((z) => ZAHLUNG_NAMEN[z] || z).join(', ') }));
   }
   if (truck.telefon) {
     angaben.append(h('a', { class: 'reihe', href: `tel:${truck.telefon.replace(/\s/g, '')}`, style: 'color:inherit' },
@@ -896,12 +949,22 @@ export async function ansichtWarenkorb(ctx) {
 
   // Abholzeit
   const zeiten = abholZeiten(plan);
+  // Eine blosse Uhrzeit sagt nichts darueber, ob das in fuenf Minuten ist
+  // oder in zwei Stunden. Darum steht es bei den naechsten dabei.
+  const inMinuten = (z) => Math.round((z.getTime() - Date.now()) / 60000);
   const zeitFeld = h('select', { class: 'feld' },
-    ...zeiten.map((z) => h('option', { value: z.toISOString(), text: uhr(z) }))
+    ...zeiten.map((z, i) => {
+      const min = inMinuten(z);
+      const zusatz = i === 0 ? ' · so bald wie möglich' : min <= 60 ? ` · in ${min} Min.` : '';
+      return h('option', { value: z.toISOString(), text: uhr(z) + zusatz });
+    })
   );
+  // Der Vorname steht auf dem Zettel am Truck. Wer angemeldet ist, hat ihn
+  // schon hinterlegt, also wird er vorausgefuellt.
+  const kontoVorname = (daten.konto()?.name || '').trim().split(/\s+/)[0] || '';
   const vorname = h('input', {
     class: 'feld', type: 'text', placeholder: 'Vorname', maxlength: '40',
-    autocomplete: 'given-name', value: ablage.lies('vorname', '') || ''
+    autocomplete: 'given-name', value: ablage.lies('vorname', '') || kontoVorname
   });
   const anmerkung = h('textarea', { class: 'feld', placeholder: 'Anmerkung, zum Beispiel ohne Zwiebeln (freiwillig)', maxlength: '200' });
   const fehlerEl = h('p', { class: 'feld-fehler' });
@@ -916,8 +979,29 @@ export async function ansichtWarenkorb(ctx) {
       h('div', { class: 'feld-gruppe' }, h('label', { text: 'Vorname' }), vorname),
       h('div', { class: 'feld-gruppe' }, h('label', { text: 'Anmerkung' }), anmerkung),
       fehlerEl
+    ),
+    // Vor dem Bestellen muss klar sein, wie und wo bezahlt wird. Sonst
+    // steht jemand mit Karte vor einem Truck, der nur Bargeld nimmt.
+    h('div', { class: 'feldkarte' },
+      reihe({
+        titel: 'Zahlung vor Ort beim Truck',
+        text: truck.zahlung?.length
+          ? truck.zahlung.map((z) => ZAHLUNG_NAMEN[z] || z).join(', ')
+          : 'Der Truck sagt vor Ort, was er annimmt'
+      })
     )
   );
+
+  // Beim Bestellen entsteht ein Vertrag mit dem Truck. Wo das steht, muss
+  // man finden koennen, bevor man tippt, nicht erst im Profil.
+  wurzel.append(h('p', { class: 'klein gedimmt', style: 'margin-top:-4px' },
+    'Mit dem Bestellen gelten die ',
+    h('button', {
+      class: 'als-link', type: 'button',
+      onclick: () => ctx.router.geh('bedingungen')
+    }, 'Bestellbedingungen'),
+    '.'
+  ));
 
   const bestellen = h('button', {
     class: 'knopf knopf-haupt', type: 'button', disabled: !zeiten.length
@@ -1270,6 +1354,7 @@ export async function ansichtProfil(ctx) {
 
   const rechtKarte = h('div', { class: 'feldkarte' });
   rechtKarte.append(reihe({ titel: 'Impressum', pfeil: true, aufKlick: () => ctx.router.geh('impressum') }));
+  rechtKarte.append(reihe({ titel: 'Bestellbedingungen', pfeil: true, aufKlick: () => ctx.router.geh('bedingungen') }));
   rechtKarte.append(reihe({ titel: 'Datenschutz', pfeil: true, aufKlick: () => ctx.router.geh('datenschutz') }));
   wurzel.append(h('div', { class: 'block', style: 'gap:8px' }, h('h2', { class: 't3', text: 'Rechtliches' }), rechtKarte));
 
@@ -1318,6 +1403,50 @@ export function ansichtImpressum(ctx) {
       : null
   );
   return { art: 'seite', titel: 'Impressum', zurueck: true, el: wurzel };
+}
+
+/**
+ * Was beim Bestellen gilt. Kurz und in gewoehnlichem Deutsch. Der
+ * Vertrag kommt mit dem Truck zustande, nicht mit Truckify: das muss
+ * dastehen, sonst haftet der Betreiber fuer fremdes Essen.
+ */
+export function ansichtBedingungen(ctx) {
+  const wurzel = h('div', { class: 'block' },
+    h('h1', { class: 't2', text: 'Bestellbedingungen' }),
+    h('p', { class: 'gedimmt', text: 'Kurz zusammengefasst, was beim Vorbestellen gilt.' }),
+    h('div', { class: 'feldkarte' },
+      reihe({
+        titel: 'Mit wem der Vertrag zustande kommt',
+        text: `${konfig.name} vermittelt nur. Gekauft wird beim Truck, der kocht. Fragen zum Essen, zu Zutaten und zu Allergenen gehen an ihn.`
+      }),
+      reihe({
+        titel: 'Bezahlen',
+        text: 'Vor Ort beim Truck, beim Abholen. Welche Zahlungsarten er nimmt, steht auf seiner Seite. Über die App wird nichts belastet.'
+      }),
+      reihe({
+        titel: 'Abholen',
+        text: 'Zur gewählten Zeit am angegebenen Standort, mit der Abholnummer. Wer nicht kommt, zahlt nichts, aber das Essen ist gekocht: bitte rechtzeitig stornieren.'
+      }),
+      reihe({
+        titel: 'Stornieren',
+        text: 'In der App, solange der Truck die Bestellung noch nicht angenommen hat. Danach beim Truck anrufen.'
+      }),
+      reihe({
+        titel: 'Wenn der Truck ablehnt',
+        text: 'Der Truck kann eine Bestellung ablehnen, etwa wenn etwas ausverkauft ist. Dann entstehen keine Kosten.'
+      }),
+      reihe({
+        titel: 'Preise',
+        text: 'In Schweizer Franken, inklusive Mehrwertsteuer. Massgebend ist der Preis im Moment der Bestellung.'
+      }),
+      reihe({
+        titel: 'Konto und Missbrauch',
+        text: 'Ein Konto pro Person, höchstens drei offene Bestellungen. Wer wiederholt bestellt und nicht abholt, kann gesperrt werden.'
+      })
+    ),
+    hinweisKasten('Vor dem Start rechtlich prüfen lassen.')
+  );
+  return { art: 'seite', titel: 'Bestellbedingungen', zurueck: true, el: wurzel };
 }
 
 export function ansichtDatenschutz(ctx) {

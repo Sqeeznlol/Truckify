@@ -144,6 +144,12 @@ function standzeit(i, stunde) {
   };
 }
 
+// Standzeiten fuer morgen. Nur Beispiel-Daten.
+const MORGEN_ZEITEN = [
+  ['06:30', '10:00'], ['11:00', '14:00'], ['11:30', '14:30'],
+  ['10:00', '13:30'], ['16:00', '20:00'], ['11:00', '15:00']
+];
+
 function beispielAufbauen() {
   const heute = isoTag();
   const morgen = isoTag(new Date(Date.now() + 86400000));
@@ -182,11 +188,17 @@ function beispielAufbauen() {
       id: `plan-${id}-${heute}`, truckId: id, tag: heute, spotId: spot.id,
       adresse: spot.adresse, lat: spot.lat, lon: spot.lon, von, bis, ausverkauft: false
     });
-    const spotM = spots[(i + 4) % spots.length];
-    plan.push({
-      id: `plan-${id}-${morgen}`, truckId: id, tag: morgen, spotId: spotM.id,
-      adresse: spotM.adresse, lat: spotM.lat, lon: spotM.lon, von: '11:00', bis: '14:00', ausverkauft: false
-    });
+    // Nicht jeder Truck faehrt jeden Tag, und nicht alle zur gleichen Zeit.
+    // Acht gleiche Zeiten von 11:00 bis 14:00 sehen nach Attrappe aus.
+    if (i % 4 !== 3) {
+      const spotM = spots[(i + 4) % spots.length];
+      const zeitM = MORGEN_ZEITEN[i % MORGEN_ZEITEN.length];
+      plan.push({
+        id: `plan-${id}-${morgen}`, truckId: id, tag: morgen, spotId: spotM.id,
+        adresse: spotM.adresse, lat: spotM.lat, lon: spotM.lon,
+        von: zeitM[0], bis: zeitM[1], ausverkauft: false
+      });
+    }
 
     const eigene = menuPosten.filter((m) => m.truckId === id);
     for (const tag of [heute, morgen]) {
@@ -557,7 +569,10 @@ class DemoDaten {
       id: `truck-${zufallId(8)}`, inhaber: nutzerId, name: n,
       kueche: begrenzen(kueche, 40), beschreibung: begrenzen(beschreibung, 500),
       telefon: begrenzen(telefon, 30), foto: null, zahlung: ['bar'],
-      vorbestellung: true, geprueft: false, ausgeblendet: false, beispiel: false
+      // Ohne Datenbank gibt es keinen Betreiber, der pruefen koennte. Der
+      // Truck ist darum sofort sichtbar, sonst fuehrt die Demo ins Leere.
+      // Mit Datenbank steht hier false und der Betreiber gibt ihn frei.
+      vorbestellung: true, geprueft: true, ausgeblendet: false, beispiel: false
     };
     this.db.trucks.push(truck);
     this.nutzer.rolle = this.nutzer.rolle === 'admin' ? 'admin' : 'truck';

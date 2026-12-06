@@ -5,10 +5,11 @@ import {
   leerZustand, reihe, meldung, fenster, frage, begrenzen, teilen, appUrl
 } from './core.js';
 import { daten, mitDatenbank, STATUS_TEXT, OFFENE_STATUS, SPOT_ARTEN } from './data.js';
-import { emailAnmeldung, truckFehltKarte, googleKnopf } from './anmeldung.js';
+import { emailAnmeldung, truckFehltKarte, googleKnopf, truckAnlegenFenster } from './anmeldung.js';
 import { miniKarte, wahlKarte } from './map.js';
 import { bildAufbereiten, vorschauWeg } from './foto.js';
 import { pushSchalter } from './push.js';
+import { neueBestellungPruefen, tonAn, tonSetzen, signalGeben, signalZuruecksetzen } from './signal.js';
 
 const TABS = [
   ['bestellungen', 'Bestellungen'],
@@ -22,7 +23,7 @@ export async function ansichtPortal(ctx, tab = 'bestellungen') {
   const truckId = daten.meinTruckId();
   let truck;
   try { truck = await daten.truck(truckId); }
-  catch { await daten.abmelden(); return anmeldeAnsicht(ctx); }
+  catch { signalZuruecksetzen(); await daten.abmelden(); return anmeldeAnsicht(ctx); }
 
   const aktiv = TABS.some(([k]) => k === tab) ? tab : 'bestellungen';
   const rumpf = h('div', { class: 'block', style: 'margin-top:20px' });
@@ -42,6 +43,7 @@ export async function ansichtPortal(ctx, tab = 'bestellungen') {
         truck.ausgeblendet ? ' · ausgeblendet' : null
       )
     ),
+    await ersteSchritte(ctx, truck),
     leiste,
     rumpf
   );
@@ -52,6 +54,66 @@ export async function ansichtPortal(ctx, tab = 'bestellungen') {
   else await tabProfil(ctx, truck, rumpf);
 
   return { art: 'breit', titel: 'Truck-Portal', zurueck: true, el: wurzel, lebend: true };
+}
+
+/**
+ * Was einem neuen Truck noch fehlt, bis Kunden bei ihm bestellen koennen.
+ * Steht nur so lange, wie etwas fehlt, und verschwindet danach von selbst.
+ * Ohne das landet ein frisch eingetragener Truck in einem leeren Portal
+ * und weiss nicht, was zu tun ist.
+ */
+async function ersteSchritte(ctx, truck) {
+  const tag = isoTag();
+  const [posten, heute, plaene] = await Promise.all([
+    daten.menu(truck.id),
+    daten.tagesmenuIds(truck.id, tag),
+    daten.planFuerTruck(truck.id)
+  ]);
+  const schritte = [
+    {
+      fertig: posten.length > 0,
+      titel: 'Gerichte anlegen',
+      text: 'Name und Preis, einmal erfassen.',
+      ziel: 'portal/menu'
+    },
+    {
+      fertig: heute.length > 0,
+      titel: 'Tagesmenü für heute wählen',
+      text: 'Ankreuzen, was heute im Angebot ist.',
+      ziel: 'portal/menu'
+    },
+    {
+      fertig: plaene.some((p) => p.tag >= tag),
+      titel: 'Standort eintragen',
+      text: 'Wo ihr steht, von wann bis wann.',
+      ziel: 'portal/standort'
+    },
+    {
+      fertig: Boolean(truck.telefon),
+      titel: 'Telefon hinterlegen',
+      text: 'Damit Kunden bei Rückfragen anrufen können.',
+      ziel: 'portal/profil'
+    }
+  ];
+  const offen = schritte.filter((s) => !s.fertig);
+  if (!offen.length) return null;
+
+  const fertig = schritte.length - offen.length;
+  const karte = h('div', { class: 'feldkarte' });
+  for (const s of schritte) {
+    karte.append(reihe({
+      titel: s.fertig ? `${s.titel} · erledigt` : s.titel,
+      text: s.fertig ? null : s.text,
+      pfeil: !s.fertig,
+      aufKlick: s.fertig ? null : () => ctx.router.ersetze(s.ziel)
+    }));
+  }
+
+  return h('div', { class: 'block', style: 'gap:8px;margin-top:16px' },
+    h('h2', { class: 't3', text: 'Erste Schritte' }),
+    h('p', { class: 'klein gedimmt', text: `${fertig} von ${schritte.length} erledigt. Erst danach können Kunden bestellen.` }),
+    karte
+  );
 }
 
 /* ---------- Anmeldung ---------- */
@@ -81,18 +143,26 @@ async function anmeldeAnsicht(ctx) {
     return { art: 'breit', titel: 'Truck-Portal', zurueck: true, el: wurzel };
   }
 
-  // Fassung ohne Datenbank: einen Beispiel-Truck wählen.
+  // Fassung ohne Datenbank. Wer hier landet, hat meistens selbst einen
+  // Truck: der eigene Eintrag steht darum zuoberst, die Beispiele danach.
   const trucks = await daten.trucks({ alle: true });
+  const eigener = h('button', {
+    class: 'knopf knopf-haupt knopf-breit', type: 'button',
+    onclick: async () => {
+      if (!daten.angemeldet()) await daten.anmeldenGoogle();
+      truckAnlegenFenster(ctx, () => ctx.router.geh('portal/bestellungen'));
+    }
+  }, 'Eigenen Truck eintragen');
+
   wurzel.append(
-    h('div', { class: 'feldkarte', style: 'padding:14px' },
-      h('p', { class: 'klein gedimmt', text: 'Ohne Datenbank wird die Anmeldung nur nachgestellt. Zum Ausprobieren einen Beispiel-Truck wählen.' })
+    h('div', { class: 'block', style: 'gap:10px;max-width:460px' },
+      h('p', { class: 'gedimmt', text: 'In zwei Minuten eingetragen: Name, Küche, Telefon. Danach Gerichte, Tagesmenü und Standort.' }),
+      eigener,
+      h('p', { class: 'klein gedimmt-2', text: 'Der Eintrag ist zurzeit kostenlos und wird geprüft, bevor er öffentlich sichtbar ist.' })
     )
   );
 
-  if (!trucks.length) {
-    wurzel.append(truckFehltKarte(ctx));
-    return { art: 'breit', titel: 'Truck-Portal', zurueck: true, el: wurzel };
-  }
+  if (!trucks.length) return { art: 'breit', titel: 'Truck-Portal', zurueck: true, el: wurzel };
 
   const karte = h('div', { class: 'feldkarte' });
   for (const t of trucks) {
@@ -107,7 +177,10 @@ async function anmeldeAnsicht(ctx) {
       }
     }));
   }
-  wurzel.append(h('div', { class: 'block', style: 'gap:8px' }, h('h2', { class: 't3', text: 'Truck wählen' }), karte));
+  wurzel.append(h('div', { class: 'block', style: 'gap:8px' },
+    h('h2', { class: 't3', text: 'Oder einen Beispiel-Truck ansehen' }),
+    h('p', { class: 'klein gedimmt', text: 'Zum Ausprobieren, ohne etwas einzutragen.' }),
+    karte));
   return { art: 'breit', titel: 'Truck-Portal', zurueck: true, el: wurzel };
 }
 
@@ -122,6 +195,9 @@ const NAECHSTER = {
 async function tabBestellungen(ctx, truck, rumpf) {
   const heute = isoTag();
   const alle = await daten.truckBestellungen(truck.id, { tag: heute });
+  // Ton und Vibration, sobald eine neue Bestellung dazukommt. Ohne das
+  // merkt es am Truck niemand, solange es keine Push-Meldungen gibt.
+  neueBestellungPruefen(alle);
   const offene = alle.filter((b) => OFFENE_STATUS.includes(b.status));
   const fertige = alle.filter((b) => !OFFENE_STATUS.includes(b.status));
 
@@ -133,6 +209,8 @@ async function tabBestellungen(ctx, truck, rumpf) {
       kennzahl('Umsatz heute', chf(umsatz))
     )
   );
+
+  rumpf.append(tonZeile());
 
   if (!alle.length) {
     rumpf.append(leerZustand('Noch keine Bestellung heute', 'Neue Bestellungen erscheinen hier sofort.'));
@@ -146,6 +224,31 @@ async function tabBestellungen(ctx, truck, rumpf) {
   };
   bauen(`Offen (${offene.length})`, offene);
   bauen('Erledigt', fertige);
+}
+
+/**
+ * Schalter fuer den Ton. Beim Antippen erklingt er einmal: nur so weiss
+ * man, ob das Geraet ihn ueberhaupt spielt, und der erste Ton braucht
+ * ohnehin eine Beruehrung der Seite.
+ */
+function tonZeile() {
+  const karte = h('div', { class: 'feldkarte' });
+  const bauen = () => {
+    const an = tonAn();
+    karte.replaceChildren(reihe({
+      titel: 'Ton bei neuer Bestellung',
+      text: an ? 'Zum Ausschalten antippen' : 'Zum Einschalten antippen',
+      marke: h('span', { class: an ? 'marke marke-offen' : 'marke', text: an ? 'An' : 'Aus' }),
+      aufKlick: () => {
+        const neuerWert = !tonAn();
+        tonSetzen(neuerWert);
+        if (neuerWert) signalGeben();
+        bauen();
+      }
+    }));
+  };
+  bauen();
+  return karte;
 }
 
 function kennzahl(titel, wert) {
@@ -261,6 +364,27 @@ async function tabMenu(ctx, truck, rumpf) {
   );
 }
 
+/**
+ * Auswahl einer Uhrzeit in Viertelstunden. Ein <input type="time"> zeigt
+ * je nach Sprache des Browsers "02:00 PM" statt 14:00, und daran laesst
+ * sich von der Seite aus nichts aendern. Eine Liste zeigt ueberall
+ * dasselbe und ist auf dem Handy schneller zu treffen.
+ */
+function zeitFeld(wert) {
+  const zeiten = [];
+  for (let m = 0; m < 24 * 60; m += 15) {
+    zeiten.push(`${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`);
+  }
+  // Eine bestehende Zeit ausserhalb des Rasters geht nicht verloren.
+  if (wert && !zeiten.includes(wert)) {
+    zeiten.push(wert);
+    zeiten.sort();
+  }
+  return h('select', { class: 'feld' },
+    ...zeiten.map((z) => h('option', { value: z, text: z, selected: z === wert ? 'selected' : null }))
+  );
+}
+
 function gerichtFenster(ctx, truckId, posten) {
   const name = h('input', { class: 'feld', type: 'text', maxlength: '80', value: posten?.name || '', placeholder: 'Zum Beispiel Cheeseburger' });
   const text = h('textarea', { class: 'feld', maxlength: '200', placeholder: 'Zutaten (freiwillig)' }, posten?.beschreibung || '');
@@ -276,11 +400,20 @@ function gerichtFenster(ctx, truckId, posten) {
     if (rappen === null) { fehlerEl.textContent = 'Preis als Zahl eingeben, zum Beispiel 12.50'; preis.focus(); return; }
     if (name.value.trim().length < 2) { fehlerEl.textContent = 'Name fehlt'; name.focus(); return; }
     try {
-      await daten.menuPostenSpeichern(truckId, {
+      const gespeichert = await daten.menuPostenSpeichern(truckId, {
         id: posten?.id, name: name.value, beschreibung: text.value,
         preis: rappen, verfuegbar: verfuegbar.checked
       });
-      meldung('Gespeichert');
+      // Ein neues Gericht gehoert ins heutige Angebot. Wer es anlegt, will
+      // es verkaufen, und zwei getrennte Schritte dafuer versteht niemand.
+      if (!posten && gespeichert?.id && verfuegbar.checked) {
+        const tag = isoTag();
+        const jetzt = await daten.tagesmenuIds(truckId, tag);
+        if (!jetzt.includes(gespeichert.id)) {
+          await daten.tagesmenuSetzen(truckId, tag, [...jetzt, gespeichert.id]);
+        }
+      }
+      meldung(posten ? 'Gespeichert' : 'Gericht angelegt und ins Angebot heute gesetzt');
       zu();
       ctx.neuZeichnen();
     } catch (e) { fehlerEl.textContent = e.message; }
@@ -392,8 +525,8 @@ function standortFenster(ctx, truck, tag, bestehend, spots, alleplaene) {
   let gewaehlterSpot = bestehend?.spotId || null;
   let eigenerOrt = bestehend && !bestehend.spotId ? { lat: bestehend.lat, lon: bestehend.lon } : null;
 
-  const von = h('input', { class: 'feld', type: 'time', value: bestehend?.von || '11:00', step: '300' });
-  const bis = h('input', { class: 'feld', type: 'time', value: bestehend?.bis || '14:00', step: '300' });
+  const von = zeitFeld(bestehend?.von || '11:00');
+  const bis = zeitFeld(bestehend?.bis || '14:00');
   const adresse = h('input', { class: 'feld', type: 'text', maxlength: '160', value: bestehend && !bestehend.spotId ? bestehend.adresse : '', placeholder: 'Strasse, PLZ Ort' });
   const fehlerEl = h('p', { class: 'feld-fehler' });
   const inhalt = h('div');
@@ -538,7 +671,7 @@ async function tabProfil(ctx, truck, rumpf) {
       }),
       h('button', {
         class: 'knopf knopf-rand knopf-breit', type: 'button',
-        onclick: async () => { await daten.abmelden(); meldung('Abgemeldet'); ctx.router.geh('profil'); }
+        onclick: async () => { signalZuruecksetzen(); await daten.abmelden(); meldung('Abgemeldet'); ctx.router.geh('profil'); }
       }, 'Abmelden')
     )
   );

@@ -8,6 +8,7 @@ import { Hauptkarte, karteWeg, SCHWEIZ } from './map.js';
 import {
   korb, ansichtEntdecken, ansichtTruck, ansichtWarenkorb, ansichtBestellung,
   ansichtBestellungen, ansichtProfil, ansichtImpressum, ansichtDatenschutz,
+  ansichtBedingungen,
   fehlerAnsicht, standortFenster
 } from './customer.js';
 import { ansichtPortal } from './truck.js';
@@ -209,6 +210,7 @@ async function ansichtFuer(route) {
     if (name === 'admin') return await ansichtAdmin(ctx, arg || 'plaetze');
     if (name === 'impressum') return ansichtImpressum(ctx);
     if (name === 'datenschutz') return ansichtDatenschutz(ctx);
+    if (name === 'bedingungen') return ansichtBedingungen(ctx);
     return fehlerAnsicht(ctx, 'Seite nicht gefunden', 'Diese Adresse gibt es nicht.');
   } catch (e) {
     console.error('Ansicht fehlgeschlagen', e);

@@ -305,10 +305,9 @@ async function tabTrucks(ctx, rumpf) {
     return;
   }
 
-  const karte = h('div', { class: 'feldkarte' });
-  for (const t of trucks) {
+  const zeile = (t) => {
     const p = plan.find((x) => x.truckId === t.id);
-    karte.append(reihe({
+    return reihe({
       titel: t.name,
       text: [t.kueche, p ? `${p.adresse}` : 'heute kein Standort'].filter(Boolean).join(' · '),
       marke: t.ausgeblendet
@@ -317,9 +316,28 @@ async function tabTrucks(ctx, rumpf) {
           : h('span', { class: 'marke', text: 'Zu prüfen' }),
       pfeil: true,
       aufKlick: () => truckFenster(ctx, t)
-    }));
+    });
+  };
+
+  // Neue Trucks warten auf die Freigabe und sind bis dahin unsichtbar.
+  // In einer langen Liste gehen sie unter, darum stehen sie zuoberst.
+  const offen = trucks.filter((t) => !t.geprueft && !t.ausgeblendet);
+  if (offen.length) {
+    const neueKarte = h('div', { class: 'feldkarte' });
+    for (const t of offen) neueKarte.append(zeile(t));
+    rumpf.append(h('div', { class: 'block', style: 'gap:8px' },
+      h('h2', { class: 't3', text: `Neu, wartet auf Freigabe (${offen.length})` }),
+      h('p', { class: 'klein gedimmt', text: 'Erst nach der Freigabe sehen Kunden diesen Truck.' }),
+      neueKarte
+    ));
   }
-  rumpf.append(karte);
+
+  const karte = h('div', { class: 'feldkarte' });
+  for (const t of trucks.filter((t) => !offen.includes(t))) karte.append(zeile(t));
+  rumpf.append(h('div', { class: 'block', style: 'gap:8px' },
+    offen.length ? h('h2', { class: 't3', text: 'Alle anderen' }) : null,
+    karte
+  ));
 }
 
 function truckFenster(ctx, truck) {

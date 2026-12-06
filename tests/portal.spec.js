@@ -2,7 +2,7 @@ import { test, expect } from '@playwright/test';
 
 async function alsTruck(page) {
   await page.goto('/index.html#/portal');
-  await expect(page.getByRole('heading', { name: 'Truck wählen' })).toBeVisible({ timeout: 15000 });
+  await expect(page.getByRole('heading', { name: 'Oder einen Beispiel-Truck ansehen' })).toBeVisible({ timeout: 15000 });
   const name = await page.locator('.feldkarte .reihe:visible').first().locator('.reihe-titel').first().textContent();
   await page.locator('.feldkarte .reihe:visible').first().click();
   await expect(page.locator('h1.t1')).toHaveText(name.trim());
@@ -22,6 +22,56 @@ test.describe('Truck-Portal', () => {
       await page.getByRole('tab', { name: tab }).click();
       await expect(page.getByRole('tab', { name: tab })).toHaveAttribute('aria-selected', 'true');
     }
+  });
+
+  test('Ein Truck trägt sich selbst ein und sieht die ersten Schritte', async ({ page }) => {
+    await page.goto('/index.html#/portal');
+    await page.getByRole('button', { name: 'Eigenen Truck eintragen' }).click({ timeout: 15000 });
+    const felder = page.locator('input.feld');
+    await felder.nth(0).fill('Fantasie Grill');
+    await felder.nth(1).fill('Grill');
+    await felder.nth(2).fill('079 000 00 00');
+    await page.getByRole('button', { name: 'Truck eintragen', exact: true }).click();
+
+    await expect(page.locator('h1.t1')).toHaveText('Fantasie Grill');
+    await expect(page.getByRole('heading', { name: 'Erste Schritte' })).toBeVisible();
+    await expect(page.getByText('Gerichte anlegen')).toBeVisible();
+
+    // Ein neues Gericht kommt sofort ins Angebot von heute: sonst waeren
+    // es zwei Schritte, die niemand erwartet.
+    await page.getByRole('tab', { name: 'Tagesmenü' }).click();
+    await page.getByRole('button', { name: 'Gericht hinzufügen' }).click();
+    await page.locator('input.feld').nth(0).fill('Cervelat');
+    await page.locator('input.feld[inputmode=decimal]').fill('8.50');
+    await page.getByRole('button', { name: 'Speichern' }).click();
+    await expect(page.getByText('1 von 1 Gerichten im Angebot').first()).toBeVisible();
+
+    // Standort: Zeiten als Liste, immer 24 Stunden, nie "02:00 PM".
+    await page.getByRole('tab', { name: 'Standort' }).click();
+    await page.getByRole('button', { name: 'Standort eintragen', exact: true }).first().click();
+    const zeit = page.locator('select.feld').first();
+    await expect(zeit).toHaveValue('11:00');
+    await zeit.selectOption('07:00');
+    await page.locator('select.feld').nth(1).selectOption('20:00');
+    await page.locator('.reihe', { hasText: 'Baustelle' }).first().click();
+    await page.getByRole('button', { name: 'Speichern' }).click();
+    await expect(page.getByText('07:00 bis 20:00')).toBeVisible();
+
+    // Danach ist der Truck fuer Kunden da und die Liste verschwindet.
+    await expect(page.getByRole('heading', { name: 'Erste Schritte' })).toHaveCount(0);
+    await page.goto('/index.html');
+    await expect(page.locator('.truck-reihe', { hasText: 'Fantasie Grill' }).first()).toBeVisible({ timeout: 15000 });
+  });
+
+  test('Der Ton bei neuer Bestellung lässt sich abschalten', async ({ page }) => {
+    await alsTruck(page);
+    const zeile = page.locator('.reihe', { hasText: 'Ton bei neuer Bestellung' }).first();
+    await expect(zeile).toContainText('An');
+    await zeile.click();
+    await expect(page.locator('.reihe', { hasText: 'Ton bei neuer Bestellung' }).first()).toContainText('Aus');
+    await page.reload();
+    await expect(page.locator('.reihe', { hasText: 'Ton bei neuer Bestellung' }).first())
+      .toContainText('Aus', { timeout: 15000 });
   });
 
   test('Gericht anlegen, ändern und löschen', async ({ page }) => {
@@ -106,7 +156,7 @@ test.describe('Truck-Portal', () => {
     expect(bestellt, 'kein offener Truck für die Bestellung').not.toBeNull();
 
     await page.goto('/index.html#/portal');
-    await expect(page.getByRole('heading', { name: 'Truck wählen' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Oder einen Beispiel-Truck ansehen' })).toBeVisible();
     await page.locator('.feldkarte .reihe', { hasText: bestellt.truckName }).first().click();
 
     await expect(page.getByText(`#${bestellt.nummer}`)).toBeVisible();
