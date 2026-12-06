@@ -268,6 +268,17 @@ select.feld { appearance: none; padding-right: 36px; cursor: pointer; }
 .feld-gruppe { display: flex; flex-direction: column; gap: 6px; }
 .feld-gruppe > label { font-size: var(--klein); font-weight: 560; color: var(--fg-2); }
 .feld-fehler { color: var(--rot); font-size: var(--klein); }
+.feld-fehler:empty { display: none; }
+.feld[aria-invalid='true'] { box-shadow: inset 0 0 0 1.5px var(--rot); }
+
+/* Menuekarte beim Eintragen: Gericht, Preis, Entfernen */
+.menu-eingabe { display: flex; flex-direction: column; gap: 8px; }
+.menu-eingabe-zeile { display: flex; gap: 8px; align-items: center; }
+.menu-eingabe-zeile > .feld { flex: 1 1 auto; min-width: 0; }
+.menu-eingabe-preis { position: relative; flex: 0 0 104px; }
+.menu-eingabe-preis > span { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); font-size: var(--klein); pointer-events: none; }
+.menu-eingabe-preis > .feld { padding-left: 46px; text-align: right; }
+.menu-eingabe-zeile .knopf-rund { flex: 0 0 auto; }
 .feld.ist-fehler { box-shadow: inset 0 0 0 1.5px var(--rot); }
 
 /* ---------- Suche und Filter ---------- */
@@ -466,6 +477,16 @@ body[data-art='handy'] .chip { min-height: var(--tipp); }
 .mengen button:hover { background: var(--linie-stark); }
 .mengen button[disabled] { opacity: 0.35; pointer-events: none; }
 .mengen .anzahl { min-width: 32px; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* ---------- Anmeldung im Profil ---------- */
+
+.anmelde-karte { gap: 12px; max-width: 440px; padding-bottom: 8px; }
+.anmelde-karte .t1 { margin-bottom: -4px; }
+.anmelde-inhaber {
+  display: flex; flex-direction: column; align-items: stretch; gap: 12px;
+  margin-top: 12px; padding-top: 16px; box-shadow: inset 0 1px 0 var(--linie);
+}
+.anmelde-inhaber .knopf { width: 100%; }
 
 /* ---------- Warenkorb-Balken ---------- */
 

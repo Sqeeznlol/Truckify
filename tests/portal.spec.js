@@ -26,36 +26,47 @@ test.describe('Truck-Portal', () => {
 
   test('Ein Truck trägt sich selbst ein und sieht die ersten Schritte', async ({ page }) => {
     await page.goto('/index.html#/portal');
-    await page.getByRole('button', { name: 'Eigenen Truck eintragen' }).click({ timeout: 15000 });
-    const felder = page.locator('input.feld:visible');
-    await felder.nth(0).fill('Fantasie Grill');
-    await felder.nth(1).fill('Grill');
-    await felder.nth(2).fill('079 000 00 00');
-    await page.getByRole('button', { name: 'Truck eintragen', exact: true }).click();
+    await page.getByRole('button', { name: 'Eigenes Wägeli eintragen' }).click({ timeout: 15000 });
+    const fenster = page.locator('#fenster-halter');
+    await fenster.getByPlaceholder('Zum Beispiel Rollende Pizzeria').fill('Fantasie Grill');
+    await fenster.getByPlaceholder('Zum Beispiel Pizza').fill('Grill');
 
+    // Pflichtfelder: ohne Telefon, E-Mail und Gericht geht es nicht.
+    const eintragen = page.getByRole('button', { name: 'Wägeli eintragen', exact: true });
+    await fenster.getByPlaceholder('Vorname und Nachname').fill('Fanta Sie');
+    await eintragen.click();
+    await expect(fenster.getByText('Telefonnummer fehlt')).toBeVisible();
+    await fenster.getByPlaceholder('079 123 45 67').fill('079 000 00 00');
+    await fenster.getByPlaceholder('name@beispiel.ch').fill('grill@beispiel.invalid');
+    await eintragen.click();
+    await expect(fenster.getByText('Mindestens ein Gericht mit Preis')).toHaveCount(2);
+    await fenster.getByLabel('Name des Gerichts').first().fill('Bratwurst');
+    await fenster.getByLabel('Preis in Franken').first().fill('9.50');
+    await eintragen.click();
+
+    // Danach geht der Standort von selbst auf: wo und wie lange.
+    await expect(page.locator('#fenster-halter').getByText('Wie lange hier')).toBeVisible();
     await expect(page.locator('h1.t1')).toHaveText('Fantasie Grill');
-    await expect(page.getByRole('heading', { name: 'Erste Schritte' })).toBeVisible();
-    await expect(page.getByText('Gerichte anlegen')).toBeVisible();
+    const zeit = page.locator('#fenster-halter select.feld').first();
+    await expect(zeit).toHaveValue('11:00');
+    await zeit.selectOption('07:00');
+    await page.locator('#fenster-halter select.feld').nth(1).selectOption('20:00');
+    await page.locator('#fenster-halter select.feld').nth(2).selectOption('3');
+    await page.locator('.reihe', { hasText: 'Baustelle' }).first().click();
+    await page.getByRole('button', { name: 'Speichern' }).click();
+    await expect(page.getByText('07:00 bis 20:00').first()).toBeVisible();
+    // Drei Tage am Stück. Ist der Platz an einem davon vergeben, fehlt nur
+    // dieser; der Tag danach steht trotzdem unter «Später».
+    await expect(page.locator('button.reihe', { hasText: '07:00 bis 20:00' }).first()).toBeVisible();
 
-    // Ein neues Gericht kommt sofort ins Angebot von heute: sonst waeren
-    // es zwei Schritte, die niemand erwartet.
+    // Die Gerichte aus dem Eintrag sind gleich im Angebot von heute.
     await page.getByRole('tab', { name: 'Tagesmenü' }).click();
+    await expect(page.getByText('1 von 1 Gerichten im Angebot').first()).toBeVisible();
     await page.getByRole('button', { name: 'Gericht hinzufügen' }).click();
     await page.locator('input.feld:visible').nth(0).fill('Cervelat');
     await page.locator('input.feld[inputmode=decimal]').fill('8.50');
     await page.getByRole('button', { name: 'Speichern' }).click();
-    await expect(page.getByText('1 von 1 Gerichten im Angebot').first()).toBeVisible();
-
-    // Standort: Zeiten als Liste, immer 24 Stunden, nie "02:00 PM".
-    await page.getByRole('tab', { name: 'Standort' }).click();
-    await page.getByRole('button', { name: 'Standort eintragen', exact: true }).first().click();
-    const zeit = page.locator('select.feld').first();
-    await expect(zeit).toHaveValue('11:00');
-    await zeit.selectOption('07:00');
-    await page.locator('select.feld').nth(1).selectOption('20:00');
-    await page.locator('.reihe', { hasText: 'Baustelle' }).first().click();
-    await page.getByRole('button', { name: 'Speichern' }).click();
-    await expect(page.getByText('07:00 bis 20:00')).toBeVisible();
+    await expect(page.getByText('2 von 2 Gerichten im Angebot').first()).toBeVisible();
 
     // Danach ist der Truck fuer Kunden da und die Liste verschwindet.
     await expect(page.getByRole('heading', { name: 'Erste Schritte' })).toHaveCount(0);
@@ -279,7 +290,7 @@ test.describe('Truck-Portal', () => {
 
   test('Der Pfeil zurück führt aus dem Portal heraus, auch vom ersten Reiter', async ({ page }) => {
     await page.goto('/index.html#/profil');
-    await page.locator('.reihe', { hasText: 'Truck-Portal' }).first().click();
+    await page.getByRole('button', { name: 'Als Inhaber anmelden' }).click();
     await page.locator('.feldkarte .reihe:visible').first().click();
     for (const tab of ['Profil', 'Standort', 'Tagesmenü', 'Bestellungen']) {
       await page.getByRole('tab', { name: tab }).click();

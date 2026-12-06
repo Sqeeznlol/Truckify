@@ -132,6 +132,23 @@ create trigger trucks_schutz_trigger
   before update on public.trucks
   for each row execute function public.trucks_schutz();
 
+/* ---------- truck_kontakt ---------- */
+
+alter table public.truck_kontakt enable row level security;
+revoke all on public.truck_kontakt from anon, authenticated;
+grant select, update on public.truck_kontakt to authenticated;
+
+drop policy if exists kontakt_lesen on public.truck_kontakt;
+create policy kontakt_lesen on public.truck_kontakt
+  for select to authenticated
+  using (public.ist_mein_truck(truck_id) or public.ist_admin());
+
+drop policy if exists kontakt_aendern on public.truck_kontakt;
+create policy kontakt_aendern on public.truck_kontakt
+  for update to authenticated
+  using (public.ist_mein_truck(truck_id))
+  with check (public.ist_mein_truck(truck_id));
+
 /* ---------- menu_items ---------- */
 
 drop policy if exists menu_lesen on public.menu_items;

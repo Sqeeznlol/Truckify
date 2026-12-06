@@ -57,9 +57,14 @@ const ausTruck = (r) => r && ({
   geprueft: r.geprueft, ausgeblendet: r.ausgeblendet, beispiel: false
 });
 
+// Die Datenbank fuehrt Preise in Franken (numeric 7,2), die App rechnet
+// ueberall in Rappen. Umgerechnet wird nur hier an der Grenze.
+const inRappen = (franken) => Math.round(Number(franken) * 100);
+const inFranken = (rappen) => Math.round(Number(rappen)) / 100;
+
 const ausPosten = (r) => r && ({
   id: r.id, truckId: r.truck_id, name: r.name, beschreibung: r.beschreibung,
-  preis: Number(r.preis), verfuegbar: r.verfuegbar, sortierung: r.sortierung,
+  preis: inRappen(r.preis), verfuegbar: r.verfuegbar, sortierung: r.sortierung,
   foto: r.foto || null
 });
 
@@ -81,9 +86,9 @@ const ausOrder = (r) => r && ({
   id: r.id, kundeId: r.kunde_id, truckId: r.truck_id, truckName: r.truck_name,
   tag: r.tag,
   posten: (r.posten || []).map((p) => ({
-    menuPostenId: p.menu_item_id, name: p.name, menge: p.menge, preis: Number(p.preis)
+    menuPostenId: p.menu_item_id, name: p.name, menge: p.menge, preis: inRappen(p.preis)
   })),
-  total: Number(r.total), abholzeit: r.abholzeit, vorname: r.vorname,
+  total: inRappen(r.total), abholzeit: r.abholzeit, vorname: r.vorname,
   anmerkung: r.anmerkung, nummer: r.nummer, status: r.status,
   verlauf: r.verlauf || [], erstellt: r.erstellt
 });
@@ -378,18 +383,35 @@ export class SupabaseDaten {
     return ausOrder(pruefe(await this.sb.rpc('status_setzen', { p_id: id, p_neu: neu })));
   }
 
-  /** Ein Truck traegt sich selbst ein. Geprueft wird er spaeter. */
-  async truckAnlegen({ name, kueche = '', beschreibung = '', telefon = '' }) {
+  /**
+   * Ein Truck traegt sich selbst ein, mit Kontakt und mindestens einem
+   * Gericht. Alles in einem Aufruf, damit kein halber Eintrag entsteht.
+   * Geprueft wird er spaeter vom Betreiber.
+   */
+  async truckAnlegen({ name, kueche = '', beschreibung = '', telefon = '', inhaberName = '', email = '', gerichte = [] }) {
     const r = pruefe(await this.sb.rpc('truck_anlegen', {
       p_name: begrenzen(name, 60),
       p_kueche: begrenzen(kueche, 40),
       p_beschreibung: begrenzen(beschreibung, 500),
-      p_telefon: begrenzen(telefon, 30)
+      p_telefon: begrenzen(telefon, 30),
+      p_inhaber_name: begrenzen(inhaberName, 80),
+      p_email: begrenzen(email, 160),
+      p_gerichte: (gerichte || []).slice(0, 40).map((g) => ({
+        name: begrenzen(g.name, 80),
+        beschreibung: begrenzen(g.beschreibung, 200),
+        preis: inFranken(g.preis)
+      }))
     }));
     this.meinTruck = r.id;
     if (this.nutzer) { this.nutzer.truckId = r.id; this.nutzer.rolle = this.admin ? 'admin' : 'truck'; }
     this.#melden('anmeldung', this.nutzer);
     return ausTruck(r);
+  }
+
+  /** Name und E-Mail des Inhabers. Lesen duerfen nur er selbst und der Betreiber. */
+  async truckKontakt(truckId) {
+    const r = pruefe(await this.sb.from('truck_kontakt').select('inhaber_name, email').eq('truck_id', truckId).maybeSingle());
+    return r ? { inhaberName: r.inhaber_name, email: r.email } : null;
   }
 
   async truckSpeichern(truckId, teil) {
@@ -412,7 +434,7 @@ export class SupabaseDaten {
       truck_id: truckId,
       name: begrenzen(posten?.name, 80),
       beschreibung: begrenzen(posten?.beschreibung, 200),
-      preis: Number(posten?.preis),
+      preis: inFranken(posten?.preis),
       verfuegbar: posten?.verfuegbar !== false,
       sortierung: Math.floor(Number(posten?.sortierung) || 0),
       foto: posten?.foto ? begrenzen(posten.foto, 400) : null

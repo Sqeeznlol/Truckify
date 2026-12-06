@@ -1391,15 +1391,39 @@ export async function ansichtProfil(ctx) {
   const thema = ablage.lies('thema', 'auto');
   const wurzel = h('div', { class: 'block' });
 
-  wurzel.append(h('h1', { class: 't2', text: 'Profil' }));
-
   // Konto. Bestellen geht nur angemeldet, darum steht es zuoberst.
   const konto = daten.konto();
-  wurzel.append(
+
+  // Nicht angemeldet: die Seite ist zuerst eine Anmeldung, wie man sie von
+  // den grossen Apps kennt. Ein Knopf fuer Kunden, darunter der Weg fuer
+  // Inhaber eines Wägeli. Standort und Darstellung folgen weiter unten.
+  if (!konto) {
+    wurzel.append(
+      h('div', { class: 'block anmelde-karte' },
+        h('h1', { class: 't1', text: 'Anmelden' }),
+        h('p', { class: 'gedimmt', text: 'Vorbestellen, Abholnummer bekommen und sehen, wann das Essen bereit ist.' }),
+        googleKnopf(ctx),
+        h('p', { class: 'klein gedimmt-2', text: 'Truckify sieht nur Name und E-Mail-Adresse. Kein Passwort, keine Werbung.' }),
+        h('div', { class: 'anmelde-inhaber' },
+          h('div', { class: 'block', style: 'gap:2px' },
+            h('div', { style: 'font-weight:560', text: 'Du hast ein Wägeli?' }),
+            h('div', { class: 'klein gedimmt', text: 'Menü, Standort und Bestellungen verwalten' })
+          ),
+          h('button', {
+            class: 'knopf knopf-rand', type: 'button',
+            onclick: () => ctx.router.geh('portal')
+          }, 'Als Inhaber anmelden')
+        )
+      )
+    );
+  } else {
+    wurzel.append(h('h1', { class: 't2', text: 'Profil' }));
+  }
+
+  if (konto) wurzel.append(
     h('div', { class: 'block', style: 'gap:8px' },
       h('h2', { class: 't3', text: 'Konto' }),
-      konto
-        ? h('div', { class: 'feldkarte' },
+      h('div', { class: 'feldkarte' },
             reihe({
               titel: konto.name || konto.email || 'Angemeldet',
               text: konto.name && konto.email ? konto.email : 'Mit Google angemeldet'
@@ -1410,9 +1434,6 @@ export async function ansichtProfil(ctx) {
               aufKlick: async () => { signalZuruecksetzen(); await daten.abmelden(); meldung('Abgemeldet'); ctx.neuZeichnen(); }
             })
           )
-        : h('div', { class: 'block', style: 'gap:10px;max-width:420px' },
-            h('p', { class: 'gedimmt', text: 'Nicht angemeldet. Zum Bestellen braucht es ein Konto.' }),
-            googleKnopf(ctx))
     )
   );
 
@@ -1446,7 +1467,8 @@ export async function ansichtProfil(ctx) {
 
   const rolle = daten.rolle();
   const portalKarte = h('div', { class: 'feldkarte' });
-  portalKarte.append(reihe({
+  // Ohne Konto steht der Weg fuer Inhaber schon oben bei der Anmeldung.
+  if (konto) portalKarte.append(reihe({
     titel: 'Truck-Portal',
     text: rolle === 'truck' ? 'Angemeldet als Truck' : 'Für Betreiber eines Foodtrucks',
     pfeil: true,

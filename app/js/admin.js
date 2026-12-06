@@ -345,6 +345,19 @@ function truckFenster(ctx, truck) {
   const ausgeblendet = h('input', { type: 'checkbox', checked: !!truck.ausgeblendet, style: 'width:22px;height:22px' });
   let zu;
 
+  // Name und E-Mail des Inhabers stehen in truck_kontakt, nicht oeffentlich.
+  const kontaktInhaber = reihe({ titel: 'Inhaber', rechts: h('span', { class: 'klein gedimmt', text: '…' }) });
+  const kontaktEmail = reihe({ titel: 'E-Mail', rechts: h('span', { class: 'klein gedimmt', text: '…' }) });
+  daten.truckKontakt(truck.id).then((k) => {
+    kontaktInhaber.querySelector('.klein').textContent = k?.inhaberName || '-';
+    const em = kontaktEmail.querySelector('.klein');
+    if (k?.email) em.replaceChildren(h('a', { href: `mailto:${k.email}`, text: k.email }));
+    else em.textContent = '-';
+  }).catch(() => {
+    kontaktInhaber.querySelector('.klein').textContent = '-';
+    kontaktEmail.querySelector('.klein').textContent = '-';
+  });
+
   const speichern = h('button', { class: 'knopf knopf-haupt', type: 'button', text: 'Speichern' });
   speichern.addEventListener('click', async () => {
     try {
@@ -362,6 +375,8 @@ function truckFenster(ctx, truck) {
       h('div', { class: 'feldkarte' },
         reihe({ titel: 'Küche', rechts: h('span', { class: 'klein gedimmt', text: truck.kueche || '-' }) }),
         reihe({ titel: 'Telefon', rechts: h('span', { class: 'klein gedimmt', text: truck.telefon || '-' }) }),
+        kontaktInhaber,
+        kontaktEmail,
         reihe({ titel: 'Vorbestellung', rechts: h('span', { class: 'klein gedimmt', text: truck.vorbestellung ? 'an' : 'aus' }) })
       ),
       h('label', { style: 'display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer' },

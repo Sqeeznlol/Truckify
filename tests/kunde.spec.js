@@ -266,7 +266,7 @@ test.describe('Kundenablauf', () => {
   test('Der Pfeil zurück führt vom Portal wieder ins Profil', async ({ page }) => {
     await startseite(page);
     await page.goto('/index.html#/profil');
-    await page.locator('.reihe', { hasText: 'Truck-Portal' }).first().click();
+    await page.getByRole('button', { name: 'Als Inhaber anmelden' }).click();
     await expect(page).toHaveURL(/#\/portal/);
     await page.locator('button[aria-label="Zurück"]:visible').first().click();
     await expect(page).toHaveURL(/#\/profil$/);

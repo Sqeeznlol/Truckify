@@ -148,7 +148,7 @@ async function anmeldeAnsicht(ctx) {
     }
     wurzel.append(
       h('div', { class: 'block', style: 'gap:10px;max-width:420px' },
-        h('p', { class: 'gedimmt', text: 'Mit dem Google-Konto anmelden. Danach den Truck eintragen.' }),
+        h('p', { class: 'gedimmt', text: 'Mit dem Google-Konto anmelden. Danach Wägeli, Kontakt und Menükarte eintragen.' }),
         googleKnopf(ctx)
       ),
       h('div', { class: 'trenner' }),
@@ -166,9 +166,9 @@ async function anmeldeAnsicht(ctx) {
     class: 'knopf knopf-haupt knopf-breit', type: 'button',
     onclick: async () => {
       if (!daten.angemeldet()) await daten.anmeldenGoogle();
-      truckAnlegenFenster(ctx, () => ctx.router.geh('portal/bestellungen'));
+      truckAnlegenFenster(ctx);
     }
-  }, 'Eigenen Truck eintragen');
+  }, 'Eigenes Wägeli eintragen');
 
   wurzel.append(
     h('div', { class: 'block', style: 'gap:10px;max-width:460px' },
@@ -632,6 +632,13 @@ async function tabStandort(ctx, truck, rumpf) {
     onclick: () => standortFenster(ctx, truck, null, null, spots, alleplaene, plaene)
   }, zeichen('plus'), 'Weiteren Tag eintragen'));
   rumpf.append(spaeterBlock);
+
+  // Gleich nach dem Eintragen fehlt nur noch der Standort. Darum geht das
+  // Fenster dafuer von selbst auf.
+  if (sessionStorage.getItem('standort-sofort') && !plaene.some((p) => p.tag === heute)) {
+    sessionStorage.removeItem('standort-sofort');
+    standortFenster(ctx, truck, heute, null, spots, alleplaene);
+  }
 }
 
 /** Die naechsten 14 Tage ab morgen, als ISO-Tage. */
@@ -735,6 +742,12 @@ function standortFenster(ctx, truck, tag, bestehend, spots, alleplaene, plaene =
 
   const von = zeitFeld(bestehend?.von || '11:00');
   const bis = zeitFeld(bestehend?.bis || '14:00');
+  // Wie lange am selben Ort. Wer eine Woche auf derselben Baustelle steht,
+  // traegt das einmal ein statt fuenfmal.
+  const dauer = h('select', { class: 'feld' });
+  for (const [n, text] of [[1, 'Nur an diesem Tag'], [2, '2 Tage'], [3, '3 Tage'], [5, '5 Tage'], [7, '1 Woche'], [14, '2 Wochen']]) {
+    dauer.append(h('option', { value: String(n), text }));
+  }
   const adresse = h('input', { class: 'feld', type: 'text', maxlength: '160', value: bestehend && !bestehend.spotId ? bestehend.adresse : '', placeholder: 'Strasse, PLZ Ort' });
   const fehlerEl = h('p', { class: 'feld-fehler' });
   const inhalt = h('div');
@@ -792,6 +805,7 @@ function standortFenster(ctx, truck, tag, bestehend, spots, alleplaene, plaene =
       if (!gewaehlterSpot) { fehlerEl.textContent = 'Zuerst einen Platz wählen'; return; }
       eintrag.spotId = gewaehlterSpot;
     } else {
+      if (adresse.value.trim().length < 3) { fehlerEl.textContent = 'Adresse eintragen, damit Kunden den Ort finden'; adresse.focus(); return; }
       if (!eigenerOrt) { fehlerEl.textContent = 'Zuerst einen Punkt auf der Karte setzen'; return; }
       eintrag.adresse = adresse.value;
       eintrag.lat = eigenerOrt.lat;
@@ -799,14 +813,24 @@ function standortFenster(ctx, truck, tag, bestehend, spots, alleplaene, plaene =
     }
     try {
       await daten.planSpeichern(truck.id, eintrag);
-      meldung('Standort gespeichert');
-      zu();
-      ctx.neuZeichnen();
     } catch (e) {
       fehlerEl.textContent = e.code === 'besetzt'
         ? 'Dieser Platz ist an diesem Tag schon vergeben. Einen anderen wählen.'
         : e.message;
+      return;
     }
+    // Weitere Tage am selben Ort. Ein besetzter Tag haelt die anderen nicht auf.
+    const tage = Number(dauer.value) || 1;
+    const besetzt = [];
+    for (let i = 1; i < tage; i += 1) {
+      const t = isoTag(new Date(new Date(`${tag}T12:00:00`).getTime() + i * 86400000));
+      try { await daten.planSpeichern(truck.id, { ...eintrag, tag: t, ausverkauft: false }); }
+      catch { besetzt.push(datum(`${t}T12:00:00`)); }
+    }
+    meldung(tage > 1 ? `Standort für ${tage - besetzt.length} Tage gespeichert` : 'Standort gespeichert');
+    if (besetzt.length) meldung(`Schon vergeben: ${besetzt.join(', ')}`, 'fehler');
+    zu();
+    ctx.neuZeichnen();
   });
 
   zeichnen();
@@ -818,6 +842,7 @@ function standortFenster(ctx, truck, tag, bestehend, spots, alleplaene, plaene =
         h('div', { class: 'feld-gruppe', style: 'flex:1 1 0' }, h('label', { text: 'Von' }), von),
         h('div', { class: 'feld-gruppe', style: 'flex:1 1 0' }, h('label', { text: 'Bis' }), bis)
       ),
+      h('div', { class: 'feld-gruppe' }, h('label', { text: 'Wie lange hier' }), dauer),
       artLeiste,
       inhalt,
       fehlerEl

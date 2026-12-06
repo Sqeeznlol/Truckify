@@ -556,14 +556,24 @@ class DemoDaten {
   }
 
   /** Ein Truck traegt sich selbst ein. Geprueft wird er spaeter. */
-  async truckAnlegen({ name, kueche = '', beschreibung = '', telefon = '' }) {
+  async truckAnlegen({ name, kueche = '', beschreibung = '', telefon = '', inhaberName = '', email = '', gerichte = [] }) {
     const nutzerId = this.nutzerId();
     if (!nutzerId || !this.angemeldet()) throw fehler('nicht-erlaubt', 'Nicht angemeldet');
     if (this.db.trucks.some((t) => t.inhaber === nutzerId)) {
       throw fehler('grenze', 'Es gibt schon einen Truck zu diesem Zugang');
     }
     const n = begrenzen(name, 60);
-    if (n.length < 2) throw fehler('ungueltig', 'Name ist zu kurz');
+    if (n.length < 2) throw fehler('ungueltig', 'Name des Wägeli fehlt');
+    // Dieselben Pflichtfelder wie public.truck_anlegen in der Datenbank.
+    if (begrenzen(inhaberName, 80).length < 2) throw fehler('ungueltig', 'Dein Name fehlt');
+    if (String(telefon).replace(/\D/g, '').length < 9) throw fehler('ungueltig', 'Telefonnummer fehlt oder ist zu kurz');
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(String(email).trim())) throw fehler('ungueltig', 'E-Mail-Adresse stimmt nicht');
+    const liste = (gerichte || []).slice(0, 40);
+    if (!liste.length) throw fehler('ungueltig', 'Mindestens ein Gericht mit Preis eintragen');
+    for (const g of liste) {
+      if (begrenzen(g.name, 80).length < 2) throw fehler('ungueltig', 'Ein Gericht hat keinen Namen');
+      if (!(g.preis >= 50 && g.preis <= 20000)) throw fehler('ungueltig', `Preis bei «${g.name}» muss zwischen CHF 0.50 und CHF 200.00 liegen`);
+    }
 
     const truck = {
       id: `truck-${zufallId(8)}`, inhaber: nutzerId, name: n,
@@ -575,6 +585,18 @@ class DemoDaten {
       vorbestellung: true, geprueft: true, ausgeblendet: false, beispiel: false
     };
     this.db.trucks.push(truck);
+    this.db.kontakte = this.db.kontakte || {};
+    this.db.kontakte[truck.id] = { inhaberName: begrenzen(inhaberName, 80), email: String(email).trim().toLowerCase() };
+    liste.forEach((g) => this.db.menuPosten.push({
+      id: `${truck.id}-m${zufallId(6)}`, truckId: truck.id, name: begrenzen(g.name, 80),
+      beschreibung: begrenzen(g.beschreibung, 200), preis: Math.round(g.preis),
+      verfuegbar: true, foto: null
+    }));
+    // Wie im Portal: neue Gerichte sind gleich im Angebot von heute.
+    this.db.tagesmenu.push({
+      id: `tm-${truck.id}-${isoTag()}`, truckId: truck.id, tag: isoTag(),
+      postenIds: this.db.menuPosten.filter((m) => m.truckId === truck.id).map((m) => m.id)
+    });
     this.nutzer.rolle = this.nutzer.rolle === 'admin' ? 'admin' : 'truck';
     this.nutzer.truckId = truck.id;
     ablage.schreib('nutzer', this.nutzer);
@@ -582,6 +604,12 @@ class DemoDaten {
     this.#melden('trucks', truck);
     this.#melden('anmeldung', this.nutzer);
     return { ...truck };
+  }
+
+  async truckKontakt(truckId) {
+    const eigen = this.nutzer?.truckId === truckId;
+    if (!eigen && this.rolle() !== 'admin') throw fehler('nicht-erlaubt', 'Dafür fehlen die Rechte');
+    return this.db.kontakte?.[truckId] || null;
   }
 
   /**

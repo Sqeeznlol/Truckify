@@ -57,6 +57,19 @@ create table if not exists public.trucks (
 create unique index if not exists trucks_inhaber_idx on public.trucks (inhaber);
 create index if not exists trucks_sichtbar_idx on public.trucks (geprueft, ausgeblendet);
 
+/* ---------- Kontakt des Inhabers ---------- */
+
+-- Name und E-Mail des Inhabers sind nicht oeffentlich. Darum stehen sie
+-- nicht in trucks (das jeder lesen darf), sondern hier. Lesen duerfen nur
+-- der Inhaber selbst und der Betreiber. Geschrieben wird beim Eintragen
+-- ueber truck_anlegen.
+create table if not exists public.truck_kontakt (
+  truck_id      uuid primary key references public.trucks(id) on delete cascade,
+  inhaber_name  text not null check (length(btrim(inhaber_name)) between 2 and 80),
+  email         text not null check (length(email) between 5 and 160 and email ~ '^[^@\s]+@[^@\s]+\.[^@\s]+$'),
+  erstellt      timestamptz not null default now()
+);
+
 /* ---------- Gerichte und Tagesmenue ---------- */
 
 create table if not exists public.menu_items (

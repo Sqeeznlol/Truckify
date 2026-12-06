@@ -637,3 +637,24 @@ Vorlage war ein Screenshot von Uber Eats (Abholen) am Desktop.
       weggescrollt ist (wie auf dem iPhone). Nie mehr doppelt.
 - [x] Kein Streifen Inhalt mehr unter dem Balken (Wägeli-Seite, Warenkorb).
 - [x] 146 Tests gruen, Screenshots Handy hell und dunkel, Desktop.
+
+## Phase 21: Anmelden, Wägeli eintragen, Standort (V32)
+
+- [x] Profil ohne Konto ist eine klare Anmeldeseite: «Mit Google anmelden»
+      für Kunden, darunter «Du hast ein Wägeli? Als Inhaber anmelden».
+- [x] Eintragen als Inhaber mit Pflichtfeldern: Name des Wägeli, eigener
+      Name, Telefon, E-Mail, mindestens ein Gericht mit Preis. Die Datenbank
+      prüft dasselbe (`public.truck_anlegen`, neue Fassung mit 7 Feldern).
+      Gerichte sind gleich im Tagesmenü von heute.
+- [x] Name und E-Mail des Inhabers liegen in `truck_kontakt`, lesbar nur
+      für den Inhaber und die Verwaltung (zwei neue Regeltests, total 30).
+      Die Verwaltung zeigt sie im Truck-Fenster.
+- [x] Nach dem Eintragen öffnet sich der Standort von selbst. Neu «Wie lange
+      hier»: 1 Tag bis 2 Wochen auf einmal. Eigener Ort braucht eine Adresse.
+- [x] Fehler gefunden und behoben: mit echter Datenbank zeigte die App
+      Preise in Franken als Rappen an (CHF 0.17 statt CHF 16.50). Umrechnung
+      jetzt in `data-supabase.js` an der Grenze.
+- [ ] Julian: `supabase/00_alles.sql` im SQL Editor nochmals ausführen,
+      danach `90_regeltests.sql` (30 bestanden). Bis dahin scheitert das
+      Eintragen eines Wägeli mit der echten Datenbank.
+- [ ] Später: Inhaber kann Name und E-Mail im Portal selbst ändern.

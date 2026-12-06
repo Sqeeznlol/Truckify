@@ -51,7 +51,7 @@ begin
     'sub', nullif(current_setting('request.jwt.claim.sub', true), ''),
     'email', nullif(current_setting('request.jwt.claim.email', true), '')
   )::text, true);
-  v_truck_a := (public.truck_anlegen('Testtruck A', 'Burger')).id;
+  v_truck_a := (public.truck_anlegen('Testtruck A', 'Burger', '', '041 000 00 00', 'Test Person', 'test@beispiel.invalid', '[{"name":"Testgericht","preis":10}]'::jsonb)).id;
 
   perform set_config('request.jwt.claim.sub', v_dani::text, true);
   perform set_config('request.jwt.claim.email', 'dani@truckify-test.invalid', true);
@@ -59,7 +59,7 @@ begin
     'sub', nullif(current_setting('request.jwt.claim.sub', true), ''),
     'email', nullif(current_setting('request.jwt.claim.email', true), '')
   )::text, true);
-  v_truck_b := (public.truck_anlegen('Testtruck B', 'Pizza')).id;
+  v_truck_b := (public.truck_anlegen('Testtruck B', 'Pizza', '', '041 000 00 00', 'Test Person', 'test@beispiel.invalid', '[{"name":"Testgericht","preis":10}]'::jsonb)).id;
 
   -- Der Betreiber prueft beide frei und legt einen Platz an.
   insert into public.admins (email) values ('chefin@truckify-test.invalid')
@@ -332,7 +332,7 @@ begin
     'email', nullif(current_setting('request.jwt.claim.email', true), '')
   )::text, true);
   begin
-    perform public.truck_anlegen('Noch ein Truck');
+    perform public.truck_anlegen('Noch ein Truck', '', '', '041 000 00 00', 'Test Person', 'test@beispiel.invalid', '[{"name":"Testgericht","preis":10}]'::jsonb);
     v_fehl := v_fehl + 1; raise warning 'FEHLT Zweiter Truck auf demselben Zugang war moeglich';
   exception when others then
     if sqlerrm like 'grenze%' then
@@ -536,6 +536,63 @@ begin
       v_ok := v_ok + 1; raise notice 'OK   Fremde Freigaben sind nicht lesbar';
     end;
   end if;
+
+  /* 27. Name und E-Mail eines fremden Inhabers sind nicht lesbar */
+  perform set_config('request.jwt.claim.sub', v_dani::text, true);
+  perform set_config('request.jwt.claim.email', 'dani@truckify-test.invalid', true);
+  perform set_config('request.jwt.claims', jsonb_build_object(
+    'sub', nullif(current_setting('request.jwt.claim.sub', true), ''),
+    'email', nullif(current_setting('request.jwt.claim.email', true), '')
+  )::text, true);
+  set local role authenticated;
+  select count(*) into v_zahl from public.truck_kontakt where truck_id = v_truck_a;
+  reset role;
+  if v_zahl = 0 then
+    v_ok := v_ok + 1; raise notice 'OK   Kontakt eines fremden Inhabers ist nicht lesbar';
+  else
+    v_fehl := v_fehl + 1; raise warning 'FEHLT Kontakt eines fremden Inhabers war lesbar';
+  end if;
+  -- Gaeste sehen ihn ebenso wenig
+  begin
+    set local role anon;
+    select count(*) into v_zahl from public.truck_kontakt;
+    reset role;
+  exception when others then
+    reset role; v_zahl := 0;
+  end;
+  if v_zahl = 0 then
+    v_ok := v_ok + 1; raise notice 'OK   Gaeste sehen keine Kontakte';
+  else
+    v_fehl := v_fehl + 1; raise warning 'FEHLT Gaeste sahen Kontakte';
+  end if;
+
+  /* 29. Eintragen ohne Gericht oder ohne Telefon scheitert */
+  perform set_config('request.jwt.claim.sub', v_anna::text, true);
+  perform set_config('request.jwt.claim.email', 'anna@truckify-test.invalid', true);
+  perform set_config('request.jwt.claims', jsonb_build_object(
+    'sub', nullif(current_setting('request.jwt.claim.sub', true), ''),
+    'email', nullif(current_setting('request.jwt.claim.email', true), '')
+  )::text, true);
+  begin
+    perform public.truck_anlegen('Leeres Wägeli', '', '', '041 000 00 00', 'Anna Test', 'anna@truckify-test.invalid', '[]'::jsonb);
+    v_fehl := v_fehl + 1; raise warning 'FEHLT Eintragen ohne Gericht war moeglich';
+  exception when others then
+    if sqlerrm like 'ungueltig%' then
+      v_ok := v_ok + 1; raise notice 'OK   Eintragen ohne Gericht scheitert';
+    else
+      v_fehl := v_fehl + 1; raise warning 'FEHLT Falscher Fehler: %', sqlerrm;
+    end if;
+  end;
+  begin
+    perform public.truck_anlegen('Leeres Wägeli', '', '', '', 'Anna Test', 'anna@truckify-test.invalid', '[{"name":"Suppe","preis":8}]'::jsonb);
+    v_fehl := v_fehl + 1; raise warning 'FEHLT Eintragen ohne Telefon war moeglich';
+  exception when others then
+    if sqlerrm like 'ungueltig%' then
+      v_ok := v_ok + 1; raise notice 'OK   Eintragen ohne Telefon scheitert';
+    else
+      v_fehl := v_fehl + 1; raise warning 'FEHLT Falscher Fehler: %', sqlerrm;
+    end if;
+  end;
 
   raise notice '--- Ergebnis: % bestanden, % fehlgeschlagen ---', v_ok, v_fehl;
 

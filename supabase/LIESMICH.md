@@ -18,8 +18,8 @@ Wer es einzeln will, nimmt dieselben Dateien in dieser Reihenfolge:
 6. `06_turnstile.sql` - Schutz vor Missbrauch (Phase 4, optional)
 
 Danach `90_regeltests.sql` ausführen. Es legt Testdaten mit Fantasienamen
-an, prüft 26 Regeln und räumt wieder auf. Am Ende steht die Zeile
-`Ergebnis: 26 bestanden, 0 fehlgeschlagen`. Schlägt etwas fehl, bricht
+an, prüft 30 Regeln und räumt wieder auf. Am Ende steht die Zeile
+`Ergebnis: 30 bestanden, 0 fehlgeschlagen`. Schlägt etwas fehl, bricht
 das Skript mit einer Meldung ab.
 
 ## Danach

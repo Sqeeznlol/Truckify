@@ -68,6 +68,19 @@ create table if not exists public.trucks (
 create unique index if not exists trucks_inhaber_idx on public.trucks (inhaber);
 create index if not exists trucks_sichtbar_idx on public.trucks (geprueft, ausgeblendet);
 
+/* ---------- Kontakt des Inhabers ---------- */
+
+-- Name und E-Mail des Inhabers sind nicht oeffentlich. Darum stehen sie
+-- nicht in trucks (das jeder lesen darf), sondern hier. Lesen duerfen nur
+-- der Inhaber selbst und der Betreiber. Geschrieben wird beim Eintragen
+-- ueber truck_anlegen.
+create table if not exists public.truck_kontakt (
+  truck_id      uuid primary key references public.trucks(id) on delete cascade,
+  inhaber_name  text not null check (length(btrim(inhaber_name)) between 2 and 80),
+  email         text not null check (length(email) between 5 and 160 and email ~ '^[^@\s]+@[^@\s]+\.[^@\s]+$'),
+  erstellt      timestamptz not null default now()
+);
+
 /* ---------- Gerichte und Tagesmenue ---------- */
 
 create table if not exists public.menu_items (
@@ -347,6 +360,23 @@ create trigger trucks_schutz_trigger
   before update on public.trucks
   for each row execute function public.trucks_schutz();
 
+/* ---------- truck_kontakt ---------- */
+
+alter table public.truck_kontakt enable row level security;
+revoke all on public.truck_kontakt from anon, authenticated;
+grant select, update on public.truck_kontakt to authenticated;
+
+drop policy if exists kontakt_lesen on public.truck_kontakt;
+create policy kontakt_lesen on public.truck_kontakt
+  for select to authenticated
+  using (public.ist_mein_truck(truck_id) or public.ist_admin());
+
+drop policy if exists kontakt_aendern on public.truck_kontakt;
+create policy kontakt_aendern on public.truck_kontakt
+  for update to authenticated
+  using (public.ist_mein_truck(truck_id))
+  with check (public.ist_mein_truck(truck_id));
+
 /* ---------- menu_items ---------- */
 
 drop policy if exists menu_lesen on public.menu_items;
@@ -492,11 +522,19 @@ grant execute on function public.hat_konto() to authenticated;
 
 -- Ein Truck traegt sich selbst ein. Geprueft wird er spaeter vom
 -- Betreiber. Eine Person fuehrt einen Truck.
+-- Seit V32 gehoeren Telefon, Name und E-Mail des Inhabers und mindestens
+-- ein Gericht mit Preis dazu. Die alte Fassung mit vier Feldern faellt weg.
+drop function if exists public.truck_anlegen(text, text, text, text);
+
+-- p_gerichte ist [{ "name": "Margherita", "preis": 15.0, "beschreibung": "" }]
 create or replace function public.truck_anlegen(
   p_name         text,
-  p_kueche       text default '',
-  p_beschreibung text default '',
-  p_telefon      text default ''
+  p_kueche       text,
+  p_beschreibung text,
+  p_telefon      text,
+  p_inhaber_name text,
+  p_email        text,
+  p_gerichte     jsonb
 )
 returns public.trucks
 language plpgsql
@@ -505,12 +543,38 @@ set search_path = ''
 as $$
 declare
   v_truck public.trucks;
+  v_g jsonb;
+  v_name text;
+  v_preis numeric;
+  v_nr int := 0;
+  v_telefon text := btrim(left(coalesce(p_telefon, ''), 30));
+  v_email text := lower(btrim(left(coalesce(p_email, ''), 160)));
+  v_inhaber text := btrim(left(coalesce(p_inhaber_name, ''), 80));
 begin
   if not public.hat_konto() then
     raise exception 'nicht-erlaubt: Nicht angemeldet';
   end if;
   if exists (select 1 from public.trucks t where t.inhaber = auth.uid()) then
     raise exception 'grenze: Es gibt schon einen Truck zu diesem Zugang';
+  end if;
+  if length(btrim(coalesce(p_name, ''))) < 2 then
+    raise exception 'ungueltig: Name des Wägeli fehlt';
+  end if;
+  if length(v_inhaber) < 2 then
+    raise exception 'ungueltig: Dein Name fehlt';
+  end if;
+  if length(regexp_replace(v_telefon, '[^0-9]', '', 'g')) < 9 then
+    raise exception 'ungueltig: Telefonnummer fehlt oder ist zu kurz';
+  end if;
+  if v_email !~ '^[^@\s]+@[^@\s]+\.[^@\s]+$' then
+    raise exception 'ungueltig: E-Mail-Adresse stimmt nicht';
+  end if;
+  if jsonb_typeof(p_gerichte) is distinct from 'array'
+     or jsonb_array_length(p_gerichte) < 1 then
+    raise exception 'ungueltig: Mindestens ein Gericht mit Preis eintragen';
+  end if;
+  if jsonb_array_length(p_gerichte) > 40 then
+    raise exception 'grenze: Höchstens 40 Gerichte auf einmal';
   end if;
 
   insert into public.trucks (inhaber, name, kueche, beschreibung, telefon)
@@ -519,9 +583,36 @@ begin
     btrim(left(coalesce(p_name, ''), 60)),
     btrim(left(coalesce(p_kueche, ''), 40)),
     btrim(left(coalesce(p_beschreibung, ''), 500)),
-    btrim(left(coalesce(p_telefon, ''), 30))
+    v_telefon
   )
   returning * into v_truck;
+
+  insert into public.truck_kontakt (truck_id, inhaber_name, email)
+  values (v_truck.id, v_inhaber, v_email);
+
+  for v_g in select * from jsonb_array_elements(p_gerichte) loop
+    v_name := btrim(left(coalesce(v_g ->> 'name', ''), 80));
+    begin
+      v_preis := round((v_g ->> 'preis')::numeric, 2);
+    exception when others then
+      raise exception 'ungueltig: Preis bei «%» stimmt nicht', v_name;
+    end;
+    if length(v_name) < 2 then
+      raise exception 'ungueltig: Ein Gericht hat keinen Namen';
+    end if;
+    if v_preis is null or v_preis < 0.50 or v_preis > 200 then
+      raise exception 'ungueltig: Preis bei «%» muss zwischen CHF 0.50 und CHF 200.00 liegen', v_name;
+    end if;
+    -- Wie im Portal: ein neues Gericht ist gleich im Angebot von heute.
+    with neu as (
+      insert into public.menu_items (truck_id, name, beschreibung, preis, sortierung)
+      values (v_truck.id, v_name, btrim(left(coalesce(v_g ->> 'beschreibung', ''), 200)), v_preis, v_nr)
+      returning id
+    )
+    insert into public.daily_menu (truck_id, tag, menu_item_id)
+    select v_truck.id, public.heute(), neu.id from neu;
+    v_nr := v_nr + 1;
+  end loop;
 
   return v_truck;
 end;
@@ -925,7 +1016,7 @@ $$;
 revoke all on function public.heute() from public;
 grant execute on function public.heute() to anon, authenticated;
 
-revoke all on function public.truck_anlegen(text, text, text, text) from public;
+revoke all on function public.truck_anlegen(text, text, text, text, text, text, jsonb) from public;
 revoke all on function public.bestellen(uuid, jsonb, timestamptz, text, text) from public;
 revoke all on function public.status_setzen(uuid, public.bestellstatus) from public;
 revoke all on function public.stornieren(uuid) from public;
@@ -933,7 +1024,7 @@ revoke all on function public.plan_speichern(uuid, date, time, time, uuid, text,
 revoke all on function public.bewerten(uuid, smallint, text) from public;
 revoke all on function public.melden(uuid, text, text) from public;
 
-grant execute on function public.truck_anlegen(text, text, text, text) to authenticated;
+grant execute on function public.truck_anlegen(text, text, text, text, text, text, jsonb) to authenticated;
 grant execute on function public.bestellen(uuid, jsonb, timestamptz, text, text) to authenticated;
 grant execute on function public.status_setzen(uuid, public.bestellstatus) to authenticated;
 grant execute on function public.stornieren(uuid) to authenticated;
