@@ -576,5 +576,12 @@ Vorlage war ein Screenshot von Uber Eats (Abholen) am Desktop.
 - [x] Truck-Seite setzt den Truck immer auf die Karte, auch beim direkten
       Oeffnen ueber einen Link.
 - [x] Handy unveraendert.
-- [ ] Fotos pro Gericht und Ansporn im Portal, ein Truckfoto hochzuladen.
-- [ ] Warenkorb und Bestellung am Desktop breiter gestalten (zwei Spalten).
+- [x] Fotos pro Gericht (Phase 15). Ohne Truckfoto zeigt die Kachel das erste
+      Gerichtfoto.
+- [x] V27: Im Portal erscheint nach den Pflichtschritten der Tipp «Foto vom
+      Truck hochladen», solange weder Truck noch Gericht ein Foto haben.
+- [x] V27: Warenkorb am Desktop: Balken mit Total und «Bestellen» war unten
+      abgeschnitten (Liste war 64 px zu hoch). Sitzt jetzt buendig unten.
+- Entscheid: Warenkorb und Bestellung bleiben am Desktop einspaltig in der
+      Liste, rechts die Karte mit dem Truck. So macht es Uber Eats auch, eine
+      zweite Spalte braucht es nicht.

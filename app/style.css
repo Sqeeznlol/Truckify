@@ -757,13 +757,13 @@ body[data-art='handy'] #vollseite[hidden] { display: none; }
 
 /* ================= Desktop ================= */
 
-body[data-art='desktop'] { --pad: 24px; }
+body[data-art='desktop'] { --pad: 28px; }
 body[data-art='desktop'] #blatt, body[data-art='desktop'] #leiste { display: none; }
 body[data-art='desktop'] #vollseite { display: none; }
 
 body[data-art='desktop'] #seite {
   position: fixed; top: var(--oben); bottom: 0; left: 0;
-  width: var(--seite);
+  width: var(--seite); height: auto;
   background: var(--bg);
   box-shadow: inset -1px 0 0 var(--linie);
 }
@@ -772,7 +772,11 @@ body[data-art='desktop'] .seiten-karte {
   display: flex; flex-direction: column;
 }
 body[data-art='desktop'] .seiten-kopf { background: transparent; box-shadow: none; padding: 16px 24px 0 20px; }
-body[data-art='desktop'] .seiten-rumpf { padding: 24px 28px 40px; }
+body[data-art='desktop'] .seiten-rumpf { padding: 24px var(--pad) 0; }
+/* Unten Luft, ausser ein Balken mit dem Hauptknopf schliesst die Seite ab:
+   der sitzt buendig am unteren Rand. */
+body[data-art='desktop'] .seiten-rumpf > .block:not(:has(> .korb-balken:last-child)) { padding-bottom: var(--pad); }
+body[data-art='desktop'] .korb-balken { box-shadow: 0 -1px 0 var(--linie); }
 body[data-art='desktop'] .seiten-rumpf > .block { max-width: 760px; }
 /* Die Karte fuellt, was rechts von der Liste frei ist. */
 body[data-art='desktop'] #karte-halter { top: var(--oben); left: var(--seite); }

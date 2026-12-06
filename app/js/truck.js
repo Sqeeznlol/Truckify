@@ -43,7 +43,7 @@ export async function ansichtPortal(ctx, tab = 'bestellungen') {
         truck.ausgeblendet ? ' · ausgeblendet' : null
       )
     ),
-    await ersteSchritte(ctx, truck),
+    await ersteSchritte(ctx, truck, aktiv),
     leiste,
     rumpf
   );
@@ -62,7 +62,7 @@ export async function ansichtPortal(ctx, tab = 'bestellungen') {
  * Ohne das landet ein frisch eingetragener Truck in einem leeren Portal
  * und weiss nicht, was zu tun ist.
  */
-async function ersteSchritte(ctx, truck) {
+async function ersteSchritte(ctx, truck, aktiv) {
   const tag = isoTag();
   const [posten, heute, plaene] = await Promise.all([
     daten.menu(truck.id),
@@ -96,7 +96,22 @@ async function ersteSchritte(ctx, truck) {
     }
   ];
   const offen = schritte.filter((s) => !s.fertig);
-  if (!offen.length) return null;
+  if (!offen.length) {
+    // Bestellen geht schon. Was noch fehlt, ist das, was in der Liste zuerst
+    // auffaellt: ein Bild. Ohne Foto sieht der Kunde dort nur Text.
+    if (aktiv === 'profil' || truck.foto || posten.some((p) => p.foto)) return null;
+    const hinweis = h('div', { class: 'feldkarte' });
+    hinweis.append(reihe({
+      titel: 'Foto vom Truck hochladen',
+      text: 'Mit Bild fällt euer Truck in der Liste auf. Ein Foto vom Truck oder vom besten Gericht reicht.',
+      pfeil: true,
+      aufKlick: () => ctx.router.ersetze('portal/profil')
+    }));
+    return h('div', { class: 'block', style: 'gap:8px;margin-top:16px' },
+      h('h2', { class: 't3', text: 'Noch ein Tipp' }),
+      hinweis
+    );
+  }
 
   const fertig = schritte.length - offen.length;
   const karte = h('div', { class: 'feldkarte' });

@@ -59,6 +59,8 @@ test.describe('Truck-Portal', () => {
 
     // Danach ist der Truck fuer Kunden da und die Liste verschwindet.
     await expect(page.getByRole('heading', { name: 'Erste Schritte' })).toHaveCount(0);
+    // Ohne Foto kommt danach der Tipp, eines hochzuladen.
+    await expect(page.getByText('Foto vom Truck hochladen')).toBeVisible();
     await page.goto('/index.html');
     await expect(page.locator('.truck-reihe, .kachel', { hasText: 'Fantasie Grill' }).first()).toBeVisible({ timeout: 15000 });
   });
