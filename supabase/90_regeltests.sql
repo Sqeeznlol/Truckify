@@ -47,16 +47,28 @@ begin
   -- Clara legt Truck A an, Dani Truck B.
   perform set_config('request.jwt.claim.sub', v_clara::text, true);
   perform set_config('request.jwt.claim.email', 'clara@truckify-test.invalid', true);
+  perform set_config('request.jwt.claims', jsonb_build_object(
+    'sub', nullif(current_setting('request.jwt.claim.sub', true), ''),
+    'email', nullif(current_setting('request.jwt.claim.email', true), '')
+  )::text, true);
   v_truck_a := (public.truck_anlegen('Testtruck A', 'Burger')).id;
 
   perform set_config('request.jwt.claim.sub', v_dani::text, true);
   perform set_config('request.jwt.claim.email', 'dani@truckify-test.invalid', true);
+  perform set_config('request.jwt.claims', jsonb_build_object(
+    'sub', nullif(current_setting('request.jwt.claim.sub', true), ''),
+    'email', nullif(current_setting('request.jwt.claim.email', true), '')
+  )::text, true);
   v_truck_b := (public.truck_anlegen('Testtruck B', 'Pizza')).id;
 
   -- Der Betreiber prueft beide frei und legt einen Platz an.
   insert into public.admins (email) values ('chefin@truckify-test.invalid')
     on conflict do nothing;
   perform set_config('request.jwt.claim.email', 'chefin@truckify-test.invalid', true);
+  perform set_config('request.jwt.claims', jsonb_build_object(
+    'sub', nullif(current_setting('request.jwt.claim.sub', true), ''),
+    'email', nullif(current_setting('request.jwt.claim.email', true), '')
+  )::text, true);
   update public.trucks set geprueft = true where id in (v_truck_a, v_truck_b);
   insert into public.spots (adresse, art, personen, strom, lat, lon)
     values ('Teststrasse 1, 6300 Zug', 'baustelle', 50, true, 47.168, 8.516)
@@ -65,6 +77,10 @@ begin
   -- Clara legt ein Gericht an und stellt es ins Tagesmenue.
   perform set_config('request.jwt.claim.sub', v_clara::text, true);
   perform set_config('request.jwt.claim.email', 'clara@truckify-test.invalid', true);
+  perform set_config('request.jwt.claims', jsonb_build_object(
+    'sub', nullif(current_setting('request.jwt.claim.sub', true), ''),
+    'email', nullif(current_setting('request.jwt.claim.email', true), '')
+  )::text, true);
   insert into public.menu_items (truck_id, name, preis)
     values (v_truck_a, 'Testburger', 12.50) returning id into v_gericht;
   insert into public.daily_menu (truck_id, tag, menu_item_id)
@@ -76,6 +92,10 @@ begin
   /* 1. Fremden Truck aendern */
   perform set_config('request.jwt.claim.sub', v_dani::text, true);
   perform set_config('request.jwt.claim.email', 'dani@truckify-test.invalid', true);
+  perform set_config('request.jwt.claims', jsonb_build_object(
+    'sub', nullif(current_setting('request.jwt.claim.sub', true), ''),
+    'email', nullif(current_setting('request.jwt.claim.email', true), '')
+  )::text, true);
   set local role authenticated;
   update public.trucks set name = 'Gekapert' where id = v_truck_a;
   get diagnostics v_zahl = row_count;
@@ -109,6 +129,10 @@ begin
   /* 3. Preis faelschen: der Aufruf nennt 1.00, die Datenbank rechnet 25.00 */
   perform set_config('request.jwt.claim.sub', v_anna::text, true);
   perform set_config('request.jwt.claim.email', 'anna@truckify-test.invalid', true);
+  perform set_config('request.jwt.claims', jsonb_build_object(
+    'sub', nullif(current_setting('request.jwt.claim.sub', true), ''),
+    'email', nullif(current_setting('request.jwt.claim.email', true), '')
+  )::text, true);
   v_order := (public.bestellen(
     v_truck_a,
     jsonb_build_array(jsonb_build_object('menu_item_id', v_gericht, 'menge', 2, 'preis', 1.00)),
@@ -125,6 +149,10 @@ begin
   /* 4. Fremde Bestellung lesen */
   perform set_config('request.jwt.claim.sub', v_beat::text, true);
   perform set_config('request.jwt.claim.email', 'beat@truckify-test.invalid', true);
+  perform set_config('request.jwt.claims', jsonb_build_object(
+    'sub', nullif(current_setting('request.jwt.claim.sub', true), ''),
+    'email', nullif(current_setting('request.jwt.claim.email', true), '')
+  )::text, true);
   set local role authenticated;
   select count(*) into v_zahl from public.orders where id = v_order;
   reset role;
@@ -137,6 +165,10 @@ begin
   /* 5. Der Truck sieht die Bestellung an sich */
   perform set_config('request.jwt.claim.sub', v_clara::text, true);
   perform set_config('request.jwt.claim.email', 'clara@truckify-test.invalid', true);
+  perform set_config('request.jwt.claims', jsonb_build_object(
+    'sub', nullif(current_setting('request.jwt.claim.sub', true), ''),
+    'email', nullif(current_setting('request.jwt.claim.email', true), '')
+  )::text, true);
   set local role authenticated;
   select count(*) into v_zahl from public.orders where id = v_order;
   reset role;
@@ -164,6 +196,10 @@ begin
   /* 7. Fremder setzt den Status */
   perform set_config('request.jwt.claim.sub', v_dani::text, true);
   perform set_config('request.jwt.claim.email', 'dani@truckify-test.invalid', true);
+  perform set_config('request.jwt.claims', jsonb_build_object(
+    'sub', nullif(current_setting('request.jwt.claim.sub', true), ''),
+    'email', nullif(current_setting('request.jwt.claim.email', true), '')
+  )::text, true);
   begin
     perform public.status_setzen(v_order, 'bereit');
     v_fehl := v_fehl + 1; raise warning 'FEHLT Fremder konnte den Status setzen';
@@ -178,6 +214,10 @@ begin
   /* 8. Statuswechsel ueberspringen */
   perform set_config('request.jwt.claim.sub', v_clara::text, true);
   perform set_config('request.jwt.claim.email', 'clara@truckify-test.invalid', true);
+  perform set_config('request.jwt.claims', jsonb_build_object(
+    'sub', nullif(current_setting('request.jwt.claim.sub', true), ''),
+    'email', nullif(current_setting('request.jwt.claim.email', true), '')
+  )::text, true);
   begin
     perform public.status_setzen(v_order, 'abgeholt');
     v_fehl := v_fehl + 1; raise warning 'FEHLT Sprung von neu zu abgeholt war moeglich';
@@ -192,6 +232,10 @@ begin
   /* 9. Platz doppelt buchen */
   perform set_config('request.jwt.claim.sub', v_dani::text, true);
   perform set_config('request.jwt.claim.email', 'dani@truckify-test.invalid', true);
+  perform set_config('request.jwt.claims', jsonb_build_object(
+    'sub', nullif(current_setting('request.jwt.claim.sub', true), ''),
+    'email', nullif(current_setting('request.jwt.claim.email', true), '')
+  )::text, true);
   begin
     perform public.plan_speichern(v_truck_b, public.heute(), '09:00', '18:00', v_spot);
     v_fehl := v_fehl + 1; raise warning 'FEHLT Platz liess sich doppelt buchen';
@@ -219,6 +263,10 @@ begin
   /* 11. Abholzeit ausserhalb der Standzeit */
   perform set_config('request.jwt.claim.sub', v_anna::text, true);
   perform set_config('request.jwt.claim.email', 'anna@truckify-test.invalid', true);
+  perform set_config('request.jwt.claims', jsonb_build_object(
+    'sub', nullif(current_setting('request.jwt.claim.sub', true), ''),
+    'email', nullif(current_setting('request.jwt.claim.email', true), '')
+  )::text, true);
   begin
     perform public.bestellen(
       v_truck_a,
@@ -279,6 +327,10 @@ begin
   /* 15. Zweiter Truck auf denselben Zugang */
   perform set_config('request.jwt.claim.sub', v_clara::text, true);
   perform set_config('request.jwt.claim.email', 'clara@truckify-test.invalid', true);
+  perform set_config('request.jwt.claims', jsonb_build_object(
+    'sub', nullif(current_setting('request.jwt.claim.sub', true), ''),
+    'email', nullif(current_setting('request.jwt.claim.email', true), '')
+  )::text, true);
   begin
     perform public.truck_anlegen('Noch ein Truck');
     v_fehl := v_fehl + 1; raise warning 'FEHLT Zweiter Truck auf demselben Zugang war moeglich';
@@ -293,6 +345,10 @@ begin
   /* 16. Fremdes Gericht ins eigene Tagesmenue */
   perform set_config('request.jwt.claim.sub', v_dani::text, true);
   perform set_config('request.jwt.claim.email', 'dani@truckify-test.invalid', true);
+  perform set_config('request.jwt.claims', jsonb_build_object(
+    'sub', nullif(current_setting('request.jwt.claim.sub', true), ''),
+    'email', nullif(current_setting('request.jwt.claim.email', true), '')
+  )::text, true);
   begin
     set local role authenticated;
     insert into public.daily_menu (truck_id, tag, menu_item_id)
@@ -307,6 +363,10 @@ begin
   /* 17. Meldungen sieht nur der Betreiber */
   perform set_config('request.jwt.claim.sub', v_anna::text, true);
   perform set_config('request.jwt.claim.email', 'anna@truckify-test.invalid', true);
+  perform set_config('request.jwt.claims', jsonb_build_object(
+    'sub', nullif(current_setting('request.jwt.claim.sub', true), ''),
+    'email', nullif(current_setting('request.jwt.claim.email', true), '')
+  )::text, true);
   perform public.melden(v_truck_a, 'Test', 'Nur eine Pruefung');
 
   -- Von Hand einfuegen muss scheitern.
@@ -322,6 +382,10 @@ begin
 
   perform set_config('request.jwt.claim.sub', v_beat::text, true);
   perform set_config('request.jwt.claim.email', 'beat@truckify-test.invalid', true);
+  perform set_config('request.jwt.claims', jsonb_build_object(
+    'sub', nullif(current_setting('request.jwt.claim.sub', true), ''),
+    'email', nullif(current_setting('request.jwt.claim.email', true), '')
+  )::text, true);
   set local role authenticated;
   select count(*) into v_zahl from public.reports;
   reset role;
@@ -333,9 +397,17 @@ begin
 
   /* 18. Ungeprüfter Truck ist fuer Gaeste unsichtbar */
   perform set_config('request.jwt.claim.email', 'chefin@truckify-test.invalid', true);
+  perform set_config('request.jwt.claims', jsonb_build_object(
+    'sub', nullif(current_setting('request.jwt.claim.sub', true), ''),
+    'email', nullif(current_setting('request.jwt.claim.email', true), '')
+  )::text, true);
   update public.trucks set geprueft = false where id = v_truck_b;
   perform set_config('request.jwt.claim.sub', '', true);
   perform set_config('request.jwt.claim.email', '', true);
+  perform set_config('request.jwt.claims', jsonb_build_object(
+    'sub', nullif(current_setting('request.jwt.claim.sub', true), ''),
+    'email', nullif(current_setting('request.jwt.claim.email', true), '')
+  )::text, true);
   set local role anon;
   select count(*) into v_zahl from public.trucks where id = v_truck_b;
   reset role;
@@ -348,6 +420,10 @@ begin
   /* 19. Foto in fremden Ordner legen */
   perform set_config('request.jwt.claim.sub', v_dani::text, true);
   perform set_config('request.jwt.claim.email', 'dani@truckify-test.invalid', true);
+  perform set_config('request.jwt.claims', jsonb_build_object(
+    'sub', nullif(current_setting('request.jwt.claim.sub', true), ''),
+    'email', nullif(current_setting('request.jwt.claim.email', true), '')
+  )::text, true);
   begin
     set local role authenticated;
     insert into storage.objects (bucket_id, name, owner)
@@ -374,6 +450,10 @@ begin
   /* 21. Push: Anmeldung haengt am eigenen Zugang */
   perform set_config('request.jwt.claim.sub', v_anna::text, true);
   perform set_config('request.jwt.claim.email', 'anna@truckify-test.invalid', true);
+  perform set_config('request.jwt.claims', jsonb_build_object(
+    'sub', nullif(current_setting('request.jwt.claim.sub', true), ''),
+    'email', nullif(current_setting('request.jwt.claim.email', true), '')
+  )::text, true);
   begin
     set local role authenticated;
     perform public.push_anmelden('https://push.test.invalid/anna', 'schluessel-anna', 'auth-anna', 'Pruefung');
@@ -393,6 +473,10 @@ begin
   /* 22. Fremde Push-Adressen sind nicht lesbar */
   perform set_config('request.jwt.claim.sub', v_beat::text, true);
   perform set_config('request.jwt.claim.email', 'beat@truckify-test.invalid', true);
+  perform set_config('request.jwt.claims', jsonb_build_object(
+    'sub', nullif(current_setting('request.jwt.claim.sub', true), ''),
+    'email', nullif(current_setting('request.jwt.claim.email', true), '')
+  )::text, true);
   begin
     set local role authenticated;
     select count(*) into v_zahl from public.push_abos;
@@ -458,6 +542,10 @@ begin
   -- Aufraeumen. auth.users haengt mit on delete cascade an allem.
   perform set_config('request.jwt.claim.sub', '', true);
   perform set_config('request.jwt.claim.email', '', true);
+  perform set_config('request.jwt.claims', jsonb_build_object(
+    'sub', nullif(current_setting('request.jwt.claim.sub', true), ''),
+    'email', nullif(current_setting('request.jwt.claim.email', true), '')
+  )::text, true);
   delete from storage.objects where bucket_id = 'truck-fotos'
      and name like v_truck_a::text || '/%' or name like v_truck_b::text || '/%';
   delete from public.push_abos where endpunkt like 'https://push.test.invalid/%';
