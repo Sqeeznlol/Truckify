@@ -1,3 +1,4 @@
-# Die App ist eine einzige Seite mit Router in der Adresse nach dem #.
-# Jede unbekannte Adresse zeigt deshalb die App, nicht eine Fehlerseite.
-/*  /  200
+# Der Router liegt im Teil der Adresse nach dem #, der nie zum Server geht.
+# Darum braucht es hier keine Weiterleitungsregel: jede Anfrage ist /.
+# Eine Regel wie /* /  200 faengt faelschlich auch echte Dateien ab
+# (style.css, js/*.js) und zeigt dort die App statt der Datei.
