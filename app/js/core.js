@@ -318,7 +318,8 @@ export function meldung(text, art = 'normal') {
   const halter = $('#meldungen');
   if (!halter) return;
   const el = h('div', { class: `meldung${art === 'fehler' ? ' meldung-fehler' : ''}`, role: 'status', text });
-  halter.append(el);
+  // Immer nur eine Meldung. Zwei uebereinander verdecken den Inhalt.
+  halter.replaceChildren(el);
   setTimeout(() => {
     el.style.transition = 'opacity .2s ease';
     el.style.opacity = '0';

@@ -116,12 +116,16 @@ test.describe('Kundenablauf', () => {
 
     // Zwei Gerichte in den Warenkorb
     const plus = page.locator('.menu-posten .mengen button', { hasText: '+' });
+    // Bei null steht nur das Plus da, Minus und Zahl kommen mit dem ersten Stück.
+    const erste = page.locator('.menu-posten .mengen').first();
+    await expect(erste.locator('button', { hasText: '−' })).toBeHidden();
     await plus.nth(0).click();
+    await expect(erste.locator('button', { hasText: '−' })).toBeVisible();
     await plus.nth(0).click();
     if (await plus.count() > 1) await plus.nth(1).click();
 
     await expect(page.locator('.korb-balken')).toBeVisible();
-    await page.locator('.korb-balken button', { hasText: 'Weiter' }).click();
+    await page.locator('.korb-balken button', { hasText: 'Warenkorb ansehen' }).click();
 
     // Warenkorb: ohne Konto geht es nicht weiter.
     await expect(page.getByRole('heading', { name: 'Zum Bestellen anmelden' })).toBeVisible();
@@ -317,4 +321,33 @@ test.describe('Kundenablauf', () => {
     await page.goto('/index.html#/bedingungen');
     await expect(page.getByRole('heading', { name: 'Bestellbedingungen' })).toBeVisible();
   });
+});
+
+test('Nochmals bestellen füllt den Warenkorb mit der alten Bestellung', async ({ page }) => {
+  await page.goto('/index.html');
+  await expect(page.locator('.truck-reihe').first()).toBeVisible({ timeout: 15000 });
+  const b = await page.evaluate(async () => {
+    const { daten } = await import('./js/data.js');
+    await daten.anmeldenGoogle();
+    const heute = new Date().toISOString().slice(0, 10);
+    const eintraege = await daten.entdecken(heute);
+    const passend = eintraege.find((e) => e.offen && e.truck.vorbestellung && e.menuVorschau.length);
+    if (!passend) return null;
+    const posten = (await daten.tagesmenu(passend.truck.id, heute))[0];
+    const zeit = new Date();
+    zeit.setMinutes(zeit.getMinutes() + 20);
+    const neu = await daten.bestellen({
+      truckId: passend.truck.id, posten: [{ menuPostenId: posten.id, menge: 2 }],
+      abholzeit: zeit.toISOString(), vorname: 'Testine'
+    });
+    await daten.stornieren(neu.id);
+    return { id: neu.id, truck: passend.truck.name };
+  });
+  expect(b, 'kein offener Truck für die Bestellung').not.toBeNull();
+
+  await page.goto(`/index.html#/bestellung/${b.id}`);
+  await page.getByRole('button', { name: 'Nochmals bestellen' }).click();
+  await expect(page.locator('h1.t1')).toHaveText(b.truck);
+  await expect(page.locator('.korb-balken button')).toContainText('Warenkorb ansehen');
+  await expect(page.locator('.korb-knopf-zahl')).toHaveText('2');
 });

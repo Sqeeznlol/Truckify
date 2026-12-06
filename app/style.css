@@ -475,6 +475,13 @@ body[data-art='handy'] .chip { min-height: var(--tipp); }
   box-shadow: 0 -1px 0 var(--linie), var(--schatten);
 }
 .korb-balken .knopf { flex: 1 1 auto; }
+.korb-knopf { justify-content: space-between; gap: 12px; padding-inline: 16px; }
+.korb-knopf-zahl {
+  min-width: 26px; height: 26px; padding: 0 7px; border-radius: 13px;
+  display: inline-grid; place-items: center;
+  background: rgba(255, 255, 255, 0.22); font-size: 14px;
+}
+.mengen-leer > :not(:last-child) { display: none; }
 /* Ist die Seite kuerzer als das Fenster, gehoert der Balken trotzdem nach
    unten. Sonst schwebt er mitten im Weissraum. */
 .seiten-rumpf > .block, .breit-innen > .block { min-height: 100%; }

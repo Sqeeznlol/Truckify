@@ -471,3 +471,23 @@ Desktop dunkel angeschaut.
 
 Weiterhin offen: Push bei geschlossener App, Online-Zahlung, Test auf
 einem echten iPhone, Bestellbedingungen rechtlich pruefen.
+
+## Phase 13: Bestellen wie man es kennt (V23)
+
+Der Kundenweg Bild fuer Bild neben Uber Eats gelegt.
+
+- [x] Gerichte: bei null steht nur das Plus. Minus und Zahl kommen mit
+      dem ersten Stueck. Vorher stand ueberall «− 0 +».
+- [x] Der Balken unten ist ein einziger Knopf «Warenkorb ansehen» mit
+      Anzahl links und Betrag rechts, statt Betrag plus «Weiter».
+- [x] «Nochmals bestellen» auf abgeschlossenen Bestellungen. Fuellt den
+      Korb mit dem, was heute im Angebot ist, und sagt, wenn etwas fehlt.
+- [x] Immer nur eine Meldung am unteren Rand. Zwei uebereinander haben
+      den Inhalt verdeckt.
+
+Geprueft: 142 Tests gruen, Truck-Seite auf Handy und Desktop, hell und
+dunkel angeschaut.
+
+Groesste Luecke zum Vorbild: Bilder. Uber Eats lebt von Fotos, hier
+gibt es sie erst, wenn Trucks welche hochladen. Fotos pro Gericht sind
+noch nicht gebaut.

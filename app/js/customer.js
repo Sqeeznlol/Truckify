@@ -657,14 +657,15 @@ export async function ansichtTruck(ctx, truckId) {
       korb.setze(truckId, zeilen);
       balken.hidden = false;
       balken.replaceChildren(
-        h('div', { style: 'flex:0 0 auto' },
-          h('div', { class: 'klein gedimmt', text: `${stueck} ${stueck === 1 ? 'Stück' : 'Stück'}` }),
-          h('div', { class: 't4 zahl', text: chf(total) })
-        ),
         h('button', {
-          class: 'knopf knopf-haupt', type: 'button',
+          class: 'knopf knopf-haupt korb-knopf', type: 'button',
+          'aria-label': `Warenkorb ansehen, ${stueck} Stück, ${chf(total)}`,
           onclick: () => ctx.router.geh('warenkorb')
-        }, 'Weiter')
+        },
+          h('span', { class: 'korb-knopf-zahl zahl', text: String(stueck) }),
+          h('span', { text: 'Warenkorb ansehen' }),
+          h('span', { class: 'zahl', text: chf(total) })
+        )
       );
       ctx.korbGeaendert?.();
     };
@@ -681,8 +682,12 @@ export async function ansichtTruck(ctx, truckId) {
         anzahlEl.textContent = String(neu);
         minus.disabled = neu === 0;
         plus.disabled = neu >= 20;
+        wahl.classList.toggle('mengen-leer', neu === 0);
         neuRechnen();
       };
+      // Bei null steht nur das Plus da, wie man es vom Bestellen kennt.
+      // Minus und Zahl kommen erst, wenn etwas im Korb liegt.
+      const wahl = h('div', { class: `mengen${mengen.get(p.id) > 0 ? '' : ' mengen-leer'}` }, minus, anzahlEl, plus);
       minus.addEventListener('click', () => setzen((mengen.get(p.id) || 0) - 1));
       plus.addEventListener('click', () => setzen((mengen.get(p.id) || 0) + 1));
       minus.disabled = !(mengen.get(p.id) > 0);
@@ -695,7 +700,7 @@ export async function ansichtTruck(ctx, truckId) {
             h('div', { class: 'klein zahl', text: p.verfuegbar ? chf(p.preis) : `${chf(p.preis)} · heute aus` })
           ),
           p.verfuegbar && kannBestellen
-            ? h('div', { class: 'mengen' }, minus, anzahlEl, plus)
+            ? wahl
             : null
         )
       );
@@ -1203,6 +1208,25 @@ export async function ansichtBestellung(ctx, id) {
         catch (e) { meldung(e.message, 'fehler'); }
       }
     }, 'Bestellung stornieren'));
+  }
+
+  // Wer zufrieden war, bestellt dasselbe wieder. Der Korb wird gefuellt
+  // und die Truck-Seite zeigt, was davon heute im Angebot ist.
+  if (['abgeholt', 'storniert', 'abgelehnt'].includes(b.status) && truck) {
+    wurzel.append(h('button', {
+      class: 'knopf knopf-haupt knopf-breit', type: 'button',
+      onclick: async () => {
+        const heute = new Set(await daten.tagesmenuIds(b.truckId, isoTag()).catch(() => []));
+        const zeilen = b.posten
+          .filter((p) => heute.has(p.menuPostenId))
+          .map((p) => ({ menuPostenId: p.menuPostenId, menge: p.menge }));
+        if (zeilen.length) korb.setze(b.truckId, zeilen);
+        if (zeilen.length < b.posten.length) {
+          meldung(zeilen.length ? 'Nicht alles ist heute im Angebot' : 'Heute nicht im Angebot');
+        }
+        ctx.router.geh(`truck/${b.truckId}`);
+      }
+    }, 'Nochmals bestellen'));
   }
 
   return { art: 'seite', titel: `Bestellung ${b.nummer}`, zurueck: true, el: wurzel, lebend: true };
