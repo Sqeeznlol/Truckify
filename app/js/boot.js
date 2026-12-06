@@ -9,7 +9,7 @@ import {
   korb, ansichtEntdecken, ansichtTruck, ansichtWarenkorb, ansichtBestellung,
   ansichtBestellungen, ansichtProfil, ansichtImpressum, ansichtDatenschutz,
   ansichtBedingungen,
-  fehlerAnsicht, standortFenster
+  fehlerAnsicht, standortFenster, suchText, sucheSetzen
 } from './customer.js';
 import { ansichtPortal } from './truck.js';
 import { ansichtAdmin } from './admin.js';
@@ -160,7 +160,8 @@ const ctx = {
     karte?.ortWaehlenStarten();
     if (zustand.get().art === 'handy') blattStufe('klein');
   },
-  korbGeaendert: () => leisteZeichnen()
+  korbGeaendert: () => leisteZeichnen(),
+  sucheGeleert: () => { if (oben) oben.feld.value = ''; }
 };
 
 /* ---------- Leiste unten ---------- */
@@ -172,6 +173,7 @@ const LEISTE = [
 ];
 
 function leisteZeichnen() {
+  obenZeichnen();
   const leiste = $('#leiste');
   if (!leiste) return;
   const jetzt = router ? router.jetzt() : { name: 'start' };
@@ -182,6 +184,75 @@ function leisteZeichnen() {
       'aria-current': aktiv === ziel ? 'page' : null
     }, zeichen(bild), h('span', { text: titel })))
   );
+}
+
+/* ---------- Leiste oben (Desktop) ---------- */
+
+// Aufbau wie bei bekannten Liefer-Apps: Marke, Standort, Suche, dann
+// Bestellungen, Konto und Warenkorb. Sie wird einmal gebaut und danach nur
+// nachgefuehrt, damit die Suche beim Tippen den Fokus behaelt.
+let oben = null;
+
+function obenBauen() {
+  const halter = $('#oben');
+  if (!halter) return null;
+  const marke = h('a', { class: 'oben-marke', href: '#/', text: 'Truckify' });
+  const ort = h('button', {
+    class: 'oben-ort', type: 'button', onclick: () => standortFenster(ctx)
+  });
+  const feld = h('input', {
+    class: 'feld', type: 'search', placeholder: 'Truck, Küche oder Gericht suchen',
+    autocomplete: 'off', 'aria-label': 'Trucks durchsuchen', maxlength: '80'
+  });
+  feld.value = suchText();
+  feld.addEventListener('input', () => {
+    if (router.jetzt().name !== 'start') {
+      sucheSetzen(feld.value);
+      router.geh('');
+    } else {
+      sucheSetzen(feld.value);
+    }
+  });
+  const suche = h('label', { class: 'oben-suche such-zeile' },
+    h('span', { class: 'such-bild' }, zeichen('suchen', 17)), feld);
+  const bestellungen = h('a', { class: 'oben-link', href: '#/bestellungen', text: 'Bestellungen' });
+  const konto = h('a', { class: 'oben-link', href: '#/profil' });
+  const warenkorb = h('a', { class: 'oben-korb', href: '#/warenkorb' });
+  const thema = h('button', {
+    class: 'knopf-rund', type: 'button',
+    onclick: () => { themaSetzen(zustand.get().thema === 'dunkel' ? 'hell' : 'dunkel'); ctx.neuZeichnen(); }
+  });
+  halter.replaceChildren(marke, ort, suche,
+    h('nav', { class: 'oben-rechts', 'aria-label': 'Hauptnavigation' }, bestellungen, konto, warenkorb, thema));
+  return { feld, ort, bestellungen, konto, warenkorb, thema };
+}
+
+function obenZeichnen() {
+  if (!oben) oben = obenBauen();
+  if (!oben || !router) return;
+  const name = router.jetzt().name;
+  const o = zustand.get().ort;
+  oben.ort.replaceChildren(zeichen('standort', 16),
+    h('span', { class: 'kappen', text: o ? (o.name || 'Mein Standort') : 'Standort wählen' }));
+  oben.ort.setAttribute('aria-label', o ? `Standort: ${o.name || 'Mein Standort'}, ändern` : 'Standort wählen');
+
+  oben.bestellungen.setAttribute('aria-current', name === 'bestellungen' || name === 'bestellung' ? 'page' : 'false');
+  oben.konto.textContent = daten.angemeldet() ? 'Profil' : 'Anmelden';
+  oben.konto.setAttribute('aria-current', name === 'profil' ? 'page' : 'false');
+
+  // Die Zahl steht im Text des Knopfs, nicht in einem roten Abzeichen:
+  // sie ist eine Auskunft, keine Meldung.
+  const n = korb.anzahl();
+  oben.warenkorb.replaceChildren(zeichen('beutel', 18),
+    h('span', { text: n ? `Warenkorb · ${n}` : 'Warenkorb' }));
+  oben.warenkorb.classList.toggle('oben-korb-voll', n > 0);
+  oben.warenkorb.setAttribute('aria-current', name === 'warenkorb' ? 'page' : 'false');
+
+  const dunkel = zustand.get().thema === 'dunkel';
+  oben.thema.replaceChildren(zeichen(dunkel ? 'sonne' : 'mond'));
+  oben.thema.setAttribute('aria-label', dunkel ? 'Hell darstellen' : 'Dunkel darstellen');
+
+  if (document.activeElement !== oben.feld && oben.feld.value !== suchText()) oben.feld.value = suchText();
 }
 
 /* ---------- Ansicht zeichnen ---------- */
@@ -304,24 +375,13 @@ async function zeichnen(route) {
   } else {
     // Die drei Reiter teilen sich Kopfzeile und Leiste unten. Fehlte die
     // Leiste auf Bestellungen und Profil, kam man von dort nicht mehr weg.
+    // Marke, Standort und Navigation stehen in der Leiste oben. Die drei
+    // Reiter brauchen darum keine eigene Kopfzeile, die anderen Seiten
+    // einen Kopf mit Zurueck.
     const reiter = ansicht.art === 'entdecken';
     setzeKinder(seiteKarte,
-      reiter
-        ? h('div', { class: 'marke-zeile' },
-            h('div', { class: 'marke-name', text: 'Truckify' }),
-            h('button', {
-              class: 'knopf-rund', type: 'button', 'aria-label': 'Standort',
-              onclick: () => standortFenster(ctx)
-            }, zeichen('standort')),
-            h('button', {
-              class: 'knopf-rund', type: 'button',
-              'aria-label': zustand.get().thema === 'dunkel' ? 'Hell darstellen' : 'Dunkel darstellen',
-              onclick: () => { themaSetzen(zustand.get().thema === 'dunkel' ? 'hell' : 'dunkel'); ctx.neuZeichnen(); }
-            }, zeichen(zustand.get().thema === 'dunkel' ? 'sonne' : 'mond'))
-          )
-        : kopf(doppeltWeg(ansicht.el, ansicht.titel, 'handy'), ansicht.zurueck),
-      h('div', { class: 'seiten-rumpf' }, ansicht.el),
-      reiter ? desktopLeiste() : null
+      reiter ? null : kopf(doppeltWeg(ansicht.el, ansicht.titel, 'handy'), ansicht.zurueck),
+      h('div', { class: 'seiten-rumpf' }, ansicht.el)
     );
     seiteKarte.querySelector('.seiten-rumpf').scrollTop = 0;
   }
@@ -336,19 +396,6 @@ async function zeichnen(route) {
       try { const k = f(); if (k) miniKarten.push(k); } catch (e) { console.warn(e); }
     }
   });
-}
-
-function desktopLeiste() {
-  const jetzt = router.jetzt();
-  const aktiv = jetzt.name === 'start' ? '' : jetzt.name;
-  return h('div', { style: 'flex:0 0 auto;display:flex;gap:4px;padding:8px 12px 12px;box-shadow:0 -0.5px 0 var(--linie)' },
-    ...LEISTE.map(([ziel, titel, bild]) => h('a', {
-      href: `#/${ziel}`,
-      class: 'knopf knopf-s',
-      style: `flex:1 1 0;${aktiv === ziel ? 'background:var(--blau-weich);color:var(--blau)' : 'background:transparent'}`,
-      'aria-current': aktiv === ziel ? 'page' : null
-    }, zeichen(bild, 17), h('span', { text: titel })))
-  );
 }
 
 /* ---------- Start ---------- */

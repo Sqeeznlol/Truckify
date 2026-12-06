@@ -7,7 +7,7 @@ test.describe('Karte', () => {
   test('Ohne Kacheln übernimmt die Ersatzkarte', async ({ page }) => {
     await page.route('**tiles.openfreemap.org/**', (r) => r.abort());
     await page.goto('/index.html');
-    await expect(page.locator('.truck-reihe').first()).toBeVisible({ timeout: 15000 });
+    await expect(page.locator('.truck-reihe, .kachel').first()).toBeVisible({ timeout: 15000 });
 
     const ersatz = page.locator('.ersatz-karte');
     await expect(ersatz).toBeVisible({ timeout: 20000 });
@@ -78,7 +78,7 @@ test.describe('Karte', () => {
 
   test('Mit Kacheln bleibt die echte Karte', async ({ page }) => {
     await page.goto('/index.html');
-    await expect(page.locator('.truck-reihe').first()).toBeVisible({ timeout: 15000 });
+    await expect(page.locator('.truck-reihe, .kachel').first()).toBeVisible({ timeout: 15000 });
     await expect(page.locator('.maplibregl-canvas').first()).toBeVisible({ timeout: 15000 });
     await expect(page.locator('.ersatz-karte')).toHaveCount(0);
   });

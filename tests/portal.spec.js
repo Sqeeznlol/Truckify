@@ -27,7 +27,7 @@ test.describe('Truck-Portal', () => {
   test('Ein Truck trägt sich selbst ein und sieht die ersten Schritte', async ({ page }) => {
     await page.goto('/index.html#/portal');
     await page.getByRole('button', { name: 'Eigenen Truck eintragen' }).click({ timeout: 15000 });
-    const felder = page.locator('input.feld');
+    const felder = page.locator('input.feld:visible');
     await felder.nth(0).fill('Fantasie Grill');
     await felder.nth(1).fill('Grill');
     await felder.nth(2).fill('079 000 00 00');
@@ -41,7 +41,7 @@ test.describe('Truck-Portal', () => {
     // es zwei Schritte, die niemand erwartet.
     await page.getByRole('tab', { name: 'Tagesmenü' }).click();
     await page.getByRole('button', { name: 'Gericht hinzufügen' }).click();
-    await page.locator('input.feld').nth(0).fill('Cervelat');
+    await page.locator('input.feld:visible').nth(0).fill('Cervelat');
     await page.locator('input.feld[inputmode=decimal]').fill('8.50');
     await page.getByRole('button', { name: 'Speichern' }).click();
     await expect(page.getByText('1 von 1 Gerichten im Angebot').first()).toBeVisible();
@@ -60,7 +60,7 @@ test.describe('Truck-Portal', () => {
     // Danach ist der Truck fuer Kunden da und die Liste verschwindet.
     await expect(page.getByRole('heading', { name: 'Erste Schritte' })).toHaveCount(0);
     await page.goto('/index.html');
-    await expect(page.locator('.truck-reihe', { hasText: 'Fantasie Grill' }).first()).toBeVisible({ timeout: 15000 });
+    await expect(page.locator('.truck-reihe, .kachel', { hasText: 'Fantasie Grill' }).first()).toBeVisible({ timeout: 15000 });
   });
 
   test('Der Ton bei neuer Bestellung lässt sich abschalten', async ({ page }) => {
@@ -189,7 +189,7 @@ test.describe('Truck-Portal', () => {
   test('Bestellung annehmen und bereit melden', async ({ page }) => {
     // Zuerst als Kunde bestellen
     await page.goto('/index.html');
-    await expect(page.locator('.truck-reihe').first()).toBeVisible({ timeout: 15000 });
+    await expect(page.locator('.truck-reihe, .kachel').first()).toBeVisible({ timeout: 15000 });
 
     const bestellt = await page.evaluate(async () => {
       const { daten } = await import('./js/data.js');

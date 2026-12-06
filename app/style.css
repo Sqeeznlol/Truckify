@@ -59,7 +59,8 @@
   --mini: 11px;
 
   --tipp: 44px;
-  --seite: 384px;
+  --seite: clamp(440px, 50vw, 820px);
+  --oben: 64px;
   --leiste: 56px;
 
   --schrift: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
@@ -761,22 +762,20 @@ body[data-art='desktop'] #blatt, body[data-art='desktop'] #leiste { display: non
 body[data-art='desktop'] #vollseite { display: none; }
 
 body[data-art='desktop'] #seite {
-  position: fixed; top: 0; bottom: 0; left: 0;
+  position: fixed; top: var(--oben); bottom: 0; left: 0;
   width: var(--seite);
-  padding: 16px 0 16px 16px;
-  pointer-events: none;
+  background: var(--bg);
+  box-shadow: inset -1px 0 0 var(--linie);
 }
 body[data-art='desktop'] .seiten-karte {
-  pointer-events: auto;
   flex: 1 1 auto; min-height: 0;
   display: flex; flex-direction: column;
-  background: var(--flaeche);
-  border-radius: var(--r-l);
-  box-shadow: var(--schatten-l);
-  overflow: hidden;
 }
-body[data-art='desktop'] .seiten-kopf { background: transparent; box-shadow: none; padding: 12px 12px 4px 8px; }
-body[data-art='desktop'] .seiten-rumpf { padding: 4px var(--pad) var(--pad); }
+body[data-art='desktop'] .seiten-kopf { background: transparent; box-shadow: none; padding: 16px 24px 0 20px; }
+body[data-art='desktop'] .seiten-rumpf { padding: 24px 28px 40px; }
+body[data-art='desktop'] .seiten-rumpf > .block { max-width: 760px; }
+/* Die Karte fuellt, was rechts von der Liste frei ist. */
+body[data-art='desktop'] #karte-halter { top: var(--oben); left: var(--seite); }
 body[data-art='desktop'] .karte-knoepfe { right: 16px; top: 16px; }
 body[data-art='desktop'] #meldungen {
   left: calc(var(--seite) + 16px); transform: none; bottom: 24px;
@@ -792,6 +791,77 @@ body[data-breit='ja'] #meldungen {
 body[data-voll='ja'] #meldungen {
   bottom: calc(96px + env(safe-area-inset-bottom));
 }
+
+/* Leiste oben auf dem Desktop */
+#oben { display: none; }
+body[data-art='desktop'] #oben {
+  position: fixed; top: 0; left: 0; right: 0; height: var(--oben); z-index: 5;
+  display: flex; align-items: center; gap: 12px;
+  padding: 0 20px 0 28px;
+  background: var(--bg);
+  box-shadow: inset 0 -1px 0 var(--linie);
+}
+body[data-breit='ja'] #oben { visibility: hidden; }
+.oben-marke {
+  font-size: var(--t3); font-weight: 700; letter-spacing: -0.02em;
+  color: var(--fg); text-decoration: none; margin-right: 8px; flex: 0 0 auto;
+}
+.oben-ort {
+  display: inline-flex; align-items: center; gap: 6px;
+  min-height: 44px; max-width: 220px; padding: 0 14px;
+  border: 0; border-radius: 999px; background: var(--bg-2); color: var(--fg);
+  font: inherit; font-size: var(--klein); font-weight: 580; cursor: pointer; flex: 0 1 auto; min-width: 0;
+}
+.oben-ort:hover { background: var(--bg-3); }
+.oben-suche { flex: 1 1 auto; max-width: 560px; min-width: 160px; }
+.oben-suche .feld { min-height: 44px; border-radius: 999px; }
+.oben-rechts { display: flex; align-items: center; gap: 4px; margin-left: auto; flex: 0 0 auto; }
+.oben-link, .oben-korb {
+  display: inline-flex; align-items: center; gap: 8px;
+  min-height: 44px; padding: 0 14px; border-radius: 999px;
+  color: var(--fg); text-decoration: none; font-size: var(--klein); font-weight: 580; white-space: nowrap;
+}
+.oben-link:hover, .oben-korb:hover { background: var(--bg-2); }
+.oben-link[aria-current='page'], .oben-korb[aria-current='page'] { background: var(--bg-2); }
+.oben-korb-voll, .oben-korb-voll:hover, .oben-korb-voll[aria-current='page'] { background: var(--fg); color: var(--bg); }
+@media (max-width: 1080px) {
+  .oben-link:first-child { display: none; }
+}
+
+/* Kacheln der Trucks auf dem Desktop */
+.kachel-gitter {
+  display: grid; gap: 28px 20px;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  padding-top: 8px;
+}
+.kachel {
+  display: flex; flex-direction: column; gap: 10px; min-width: 0;
+  padding: 0; border: 0; background: transparent; text-align: left; cursor: pointer;
+  color: var(--fg);
+}
+.kachel-bild {
+  aspect-ratio: 2.2 / 1; width: 100%;
+  border-radius: var(--r); overflow: hidden; background: var(--bg-2);
+}
+.kachel-bild img { width: 100%; height: 100%; object-fit: cover; transition: transform 0.3s ease; }
+.kachel:hover .kachel-bild img { transform: scale(1.03); }
+.kachel-menu {
+  display: flex; flex-direction: column; justify-content: center; gap: 8px;
+  padding: 14px 18px; font-size: var(--klein);
+  transition: background 0.15s ease;
+}
+.kachel:hover .kachel-menu { background: var(--bg-3); }
+[data-thema='dunkel'] .kachel-menu { background: var(--bg-3); }
+[data-thema='dunkel'] .kachel:hover .kachel-menu { background: #2a2a30; }
+.kachel-menu p { margin: 0; text-align: center; }
+.kachel-gericht { display: flex; gap: 12px; justify-content: space-between; min-width: 0; color: var(--fg); }
+.kachel-gericht .zahl { color: var(--fg-2); flex: 0 0 auto; }
+.kachel-text { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.kachel .truck-name { font-size: 17px; }
+.kachel .truck-zeile { flex-wrap: wrap; row-gap: 2px; }
+.kachel:hover .truck-name, .kachel[aria-current='true'] .truck-name { color: var(--blau); }
+.kachel-offen { color: var(--gruen); font-weight: 600; }
+.kachel-aus { color: var(--rot, #c8102e); font-weight: 600; }
 
 /* Kopfzeile Desktop: Marke und Werkzeuge */
 .marke-zeile {

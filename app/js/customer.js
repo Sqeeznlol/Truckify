@@ -61,6 +61,15 @@ export const merk = {
 // kommt. Sonst waere der Text nach jeder Aenderung wieder weg.
 const filter = { text: '', nurOffen: false, kueche: '' };
 
+// Auf dem Desktop steht die Suche in der Leiste oben, nicht in der Liste.
+// Sie schreibt in denselben Filter und zeichnet die Liste neu.
+let listeNeu = null;
+export function suchText() { return filter.text; }
+export function sucheSetzen(text) {
+  filter.text = String(text || '');
+  if (listeNeu) listeNeu();
+}
+
 
 export async function ansichtEntdecken(ctx) {
   const { zustand, router } = ctx;
@@ -101,6 +110,7 @@ export async function ansichtEntdecken(ctx) {
 
   const wurzel = h('div', { class: 'block' });
 
+  listeNeu = null;
   if (!mitStandort.length) {
     wurzel.append(leerZustand(
       'Heute steht kein Truck',
@@ -147,7 +157,7 @@ export async function ansichtEntdecken(ctx) {
 
   // Suche erst, wenn es genug Trucks gibt. Bei dreien waere sie nur Ballast.
   // Die Filterzeile steht immer, denn der Standort gehoert hinein.
-  const suchbar = mitStandort.length >= 6;
+  const suchbar = mitStandort.length >= 6 && zustand.get().art !== 'desktop';
   const feld = h('input', {
     class: 'feld', type: 'search', value: filter.text,
     placeholder: 'Truck, Küche oder Gericht', autocomplete: 'off',
@@ -228,7 +238,7 @@ export async function ansichtEntdecken(ctx) {
           class: 'knopf knopf-rand', type: 'button',
           onclick: () => {
             filter.text = ''; filter.nurOffen = false; filter.kueche = '';
-            feld.value = ''; chipsZeichnen(); zeichneListe();
+            feld.value = ''; ctx.sucheGeleert?.(); chipsZeichnen(); zeichneListe();
           }
         }, 'Filter zurücksetzen')
       ));
@@ -258,6 +268,7 @@ export async function ansichtEntdecken(ctx) {
   }
 
   feld.addEventListener('input', () => { filter.text = feld.value; zeichneListe(); });
+  listeNeu = () => { feld.value = filter.text; zeichneListe(); };
   // Auf dem Handy liegt das Blatt in der Mitte und scrollt nicht. Wer sucht,
   // will die ganze Liste sehen, also geht es beim Antippen ganz hoch.
   feld.addEventListener('focus', () => ctx.blattGross?.());
@@ -354,9 +365,66 @@ function kartenPunkt(e) {
 }
 
 function truckListe(eintraege, ctx, wahl = {}) {
+  // Auf dem Desktop ist Platz fuer Kacheln wie bei bekannten Liefer-Apps:
+  // gross, zwei nebeneinander, oben das Bild. Auf dem Handy bleibt die Zeile.
+  if (ctx.zustand.get().art === 'desktop') {
+    const gitter = h('div', { class: 'kachel-gitter' });
+    for (const e of eintraege) gitter.append(truckKachel(e, ctx, wahl));
+    return gitter;
+  }
   const liste = h('div', { class: 'truck-liste' });
   for (const e of eintraege) liste.append(truckReihe(e, ctx, wahl));
   return liste;
+}
+
+function truckKachel(e, ctx, { morgen = false } = {}) {
+  const { truck, plan, offen, meter, menuVorschau, abPreis } = e;
+
+  // Ohne Foto zeigt die Flaeche, was es heute gibt, mit Preisen. Das sagt
+  // mehr als ein Platzhalter und ist echte Information.
+  const bild = truck.foto
+    ? h('div', { class: 'kachel-bild' },
+      h('img', { src: truck.foto, alt: '', loading: 'lazy', decoding: 'async' }))
+    : h('div', { class: 'kachel-bild kachel-menu' },
+      menuVorschau.length
+        ? menuVorschau.map((m) => h('div', { class: 'kachel-gericht' },
+          h('span', { class: 'kappen', text: m.name }),
+          typeof m.preis === 'number' ? h('span', { class: 'zahl', text: chf(m.preis) }) : null))
+        : h('p', { class: 'gedimmt-2', text: morgen ? 'Menü noch offen' : 'Kein Tagesmenü eingetragen' }));
+
+  const zustandText = morgen
+    ? (plan ? `Morgen ${plan.von} bis ${plan.bis}` : 'Morgen unterwegs')
+    : plan?.ausverkauft ? 'Ausverkauft'
+      : offen ? `Offen bis ${plan.bis}`
+        : plan ? `${plan.von} bis ${plan.bis}` : 'Heute geschlossen';
+  const rest = [
+    truck.kueche,
+    ortKurz(plan?.adresse),
+    meter !== null ? distanzText(meter) : null,
+    abPreis !== null && truck.foto ? `ab ${chf(abPreis)}` : null
+  ].filter(Boolean);
+
+  return h('button', {
+    class: `kachel${morgen ? ' kachel-morgen' : ''}`, type: 'button',
+    'aria-current': !morgen && ctx.zustand.get().gewaehlt === truck.id ? 'true' : null,
+    dataset: { truck: truck.id },
+    onclick: () => ctx.router.geh(`truck/${truck.id}`),
+    onmouseenter: () => ctx.karteWaehlen?.(truck.id),
+    onmouseleave: () => ctx.karteWaehlen?.(null)
+  },
+    bild,
+    h('div', { class: 'kachel-text' },
+      h('span', { class: 'truck-name kappen', text: truck.name }),
+      h('div', { class: 'truck-zeile' },
+        h('span', {
+          class: !morgen && offen && !plan?.ausverkauft ? 'kachel-offen'
+            : plan?.ausverkauft && !morgen ? 'kachel-aus' : null,
+          text: zustandText
+        }),
+        rest.map((t) => [h('span', { class: 'trenn', text: '·' }), h('span', { text: t })])
+      )
+    )
+  );
 }
 
 function truckReihe(e, ctx, { morgen = false } = {}) {
@@ -758,6 +826,11 @@ export async function ansichtTruck(ctx, truckId) {
     zurueck: true,
     el: wurzel,
     gewaehlt: truckId,
+    // Wer die Seite direkt oeffnet, etwa ueber einen geteilten Link, sieht
+    // sonst eine Karte ohne den Truck. Darum steht er immer darauf.
+    kartenPunkte: plan ? [{
+      id: truck.id, lat: plan.lat, lon: plan.lon, name: truck.name, foto: truck.foto, offen
+    }] : null,
     kartenFokus: plan ? { lat: plan.lat, lon: plan.lon } : null
   };
 }

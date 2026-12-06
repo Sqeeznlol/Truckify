@@ -326,7 +326,9 @@ export class Hauptkarte {
     const handy = document.body.dataset.art === 'handy' || b.width < 700;
     return handy
       ? { top: 52, right: 24, bottom: Math.round(b.height * 0.54), left: 24 }
-      : { top: 32, right: 32, bottom: 32, left: Math.min(600, b.width * 0.55) };
+      : b.left > 100
+        ? { top: 32, right: 32, bottom: 32, left: 32 }
+        : { top: 32, right: 32, bottom: 32, left: Math.min(600, b.width * 0.55) };
   }
 
   /**

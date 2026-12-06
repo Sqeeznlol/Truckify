@@ -5,7 +5,7 @@ import { test, expect } from './basis.js';
 
 async function bereit(page) {
   await page.goto('/index.html');
-  await expect(page.locator('.truck-reihe').first()).toBeVisible({ timeout: 15000 });
+  await expect(page.locator('.truck-reihe, .kachel').first()).toBeVisible({ timeout: 15000 });
 }
 
 /** Führt Code mit der Datenschicht aus und gibt Fehlercode statt Ausnahme zurück. */
@@ -217,7 +217,7 @@ test.describe('Regeln der Datenschicht', () => {
     });
     await page.goto('/index.html');
     await expect(page.getByText('<img src=x onerror=alert(1)>Böse').first()).toBeVisible({ timeout: 15000 });
-    expect(await page.locator('.truck-reihe img[src="x"]').count()).toBe(0);
+    expect(await page.locator(':is(.truck-reihe, .kachel) img[src="x"]').count()).toBe(0);
   });
 
   test('Preis ausserhalb des Bereichs scheitert', async ({ page }) => {

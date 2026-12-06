@@ -3,7 +3,7 @@ import { test, expect } from './basis.js';
 /** Wartet, bis die Liste der Trucks steht. */
 async function startseite(page) {
   await page.goto('/index.html');
-  await expect(page.locator('.truck-reihe').first()).toBeVisible({ timeout: 15000 });
+  await expect(page.locator('.truck-reihe, .kachel').first()).toBeVisible({ timeout: 15000 });
 }
 
 /** Der sichtbare Bereich: Seitenkarte auf dem Desktop, Blatt oder Vollseite auf dem Handy. */
@@ -20,7 +20,7 @@ test.describe('Kundenablauf', () => {
     await startseite(page);
 
     await expect(page).toHaveTitle(/Truckify/);
-    await expect(page.locator('.truck-reihe')).not.toHaveCount(0);
+    await expect(page.locator('.truck-reihe, .kachel')).not.toHaveCount(0);
     await expect(page.locator('canvas').first()).toBeVisible();
     await expect(page.locator('.marker, .haufen').first()).toBeVisible({ timeout: 15000 });
     expect(fehler, `Fehler in der Konsole: ${fehler.join(' | ')}`).toHaveLength(0);
@@ -33,7 +33,7 @@ test.describe('Kundenablauf', () => {
 
     // Mindestens ein Truck steht mit seinem Namen auf der Karte.
     const namen = await page.locator('.marker .marker-name').allTextContents();
-    const listeNamen = await page.locator('.truck-reihe .truck-name').allTextContents();
+    const listeNamen = await page.locator(':is(.truck-reihe, .kachel) .truck-name').allTextContents();
     expect(namen.length + await page.locator('.haufen').count()).toBeGreaterThan(0);
     for (const n of namen) expect(listeNamen.map((x) => x.trim())).toContain(n.trim());
 
@@ -77,16 +77,16 @@ test.describe('Kundenablauf', () => {
     await startseite(page);
     // Die Beispiel-Trucks haben kein Foto. Dann steht in der Liste auch
     // kein graues Kaestchen, das nach einem Fehler aussieht.
-    await expect(page.locator('.truck-reihe .truck-foto')).toHaveCount(0);
-    await page.locator('.truck-reihe').first().click();
+    await expect(page.locator('.truck-reihe .truck-foto, .kachel-bild img')).toHaveCount(0);
+    await page.locator('.truck-reihe, .kachel').first().click();
     await expect(page.locator('h1.t1')).toBeVisible();
     await expect(page.locator('.held')).toHaveCount(0);
   });
 
   test('Truck-Seite zeigt Tagesmenü und Standort', async ({ page }) => {
     await startseite(page);
-    const name = await page.locator('.truck-reihe .truck-name').first().textContent();
-    await page.locator('.truck-reihe').first().click();
+    const name = await page.locator(':is(.truck-reihe, .kachel) .truck-name').first().textContent();
+    await page.locator('.truck-reihe, .kachel').first().click();
 
     await expect(page.locator('h1.t1')).toHaveText(name.trim());
     await expect(page.getByRole('heading', { name: /Tagesmenü/ })).toBeVisible();
@@ -99,7 +99,7 @@ test.describe('Kundenablauf', () => {
     await startseite(page);
 
     // Einen Truck finden, der jetzt offen ist und Vorbestellung erlaubt.
-    const offene = page.locator('.truck-reihe', { has: page.locator('.marke-offen') });
+    const offene = page.locator('.truck-reihe, .kachel', { has: page.locator('.marke-offen, .kachel-offen') });
     await expect(offene.first()).toBeVisible();
 
     let gefunden = false;
@@ -110,7 +110,7 @@ test.describe('Kundenablauf', () => {
       const plus = page.locator('.menu-posten .mengen button', { hasText: '+' }).first();
       if (await plus.count()) { gefunden = true; break; }
       await page.goBack();
-      await expect(page.locator('.truck-reihe').first()).toBeVisible();
+      await expect(page.locator('.truck-reihe, .kachel').first()).toBeVisible();
     }
     expect(gefunden, 'kein offener Truck mit Vorbestellung gefunden').toBe(true);
 
@@ -208,16 +208,16 @@ test.describe('Kundenablauf', () => {
     await startseite(page);
     // Nur die Trucks von heute. Der Abschnitt "Morgen unterwegs" steht
     // darunter und wird vom Filter "Jetzt offen" nicht beruehrt.
-    const heute = page.locator('.truck-reihe:not(.truck-reihe-morgen)');
+    const heute = page.locator('.truck-reihe:not(.truck-reihe-morgen), .kachel:not(.kachel-morgen)');
     const alle = await heute.count();
     expect(alle).toBeGreaterThan(1);
 
-    await page.locator('input[aria-label="Trucks durchsuchen"]').fill('kaffee');
+    await page.locator('input[aria-label="Trucks durchsuchen"]:visible').fill('kaffee');
     await expect(heute).toHaveCount(1);
     await expect(heute.first()).toContainText('Kaffeewagen');
 
-    await page.locator('input[aria-label="Trucks durchsuchen"]').fill('gibtsnicht');
-    await expect(page.locator('.truck-reihe')).toHaveCount(0);
+    await page.locator('input[aria-label="Trucks durchsuchen"]:visible').fill('gibtsnicht');
+    await expect(page.locator('.truck-reihe, .kachel')).toHaveCount(0);
     const zurueck = page.getByRole('button', { name: 'Filter zurücksetzen' });
     await zurueck.scrollIntoViewIfNeeded();
     await zurueck.click();
@@ -227,26 +227,26 @@ test.describe('Kundenablauf', () => {
     const offen = await heute.count();
     expect(offen).toBeGreaterThan(0);
     expect(offen).toBeLessThanOrEqual(alle);
-    await expect(page.locator('.marke-offen')).toHaveCount(offen);
+    await expect(page.locator('.marke-offen, .kachel-offen')).toHaveCount(offen);
     await page.getByRole('button', { name: 'Jetzt offen' }).click();
     await expect(heute).toHaveCount(alle);
   });
 
   test('Merken schiebt den Truck in einen eigenen Abschnitt', async ({ page }) => {
     await startseite(page);
-    const name = await page.locator('.truck-reihe .truck-name').first().innerText();
-    await page.locator('.truck-reihe').first().click();
+    const name = await page.locator(':is(.truck-reihe, .kachel) .truck-name').first().innerText();
+    await page.locator('.truck-reihe, .kachel').first().click();
     await page.getByRole('button', { name: 'Merken' }).click();
     await expect(page.getByRole('button', { name: 'Gemerkt' })).toBeVisible();
 
     await page.goto('/index.html');
     await expect(page.getByRole('heading', { name: 'Gemerkt' })).toBeVisible({ timeout: 15000 });
-    await expect(page.locator('.truck-reihe').first()).toContainText(name);
+    await expect(page.locator('.truck-reihe, .kachel').first()).toContainText(name);
 
-    await page.locator('.truck-reihe').first().click();
+    await page.locator('.truck-reihe, .kachel').first().click();
     await page.getByRole('button', { name: 'Gemerkt' }).click();
     await page.goto('/index.html');
-    await expect(page.locator('.truck-reihe').first()).toBeVisible({ timeout: 15000 });
+    await expect(page.locator('.truck-reihe, .kachel').first()).toBeVisible({ timeout: 15000 });
     await expect(page.getByRole('heading', { name: 'Gemerkt' })).toHaveCount(0);
   });
 
@@ -254,8 +254,9 @@ test.describe('Kundenablauf', () => {
     await startseite(page);
     for (const ziel of ['', 'bestellungen', 'profil']) {
       await page.goto(`/index.html#/${ziel}`);
-      await expect(page.getByRole('link', { name: 'Entdecken' })
-        .or(page.locator('#leiste a', { hasText: 'Entdecken' })).first())
+      // Handy: Leiste unten. Desktop: Leiste oben, die Marke fuehrt zum Start.
+      await expect(page.locator('#leiste a:visible', { hasText: 'Entdecken' })
+        .or(page.locator('.oben-marke:visible')).first())
         .toBeVisible({ timeout: 15000 });
       await expect(page.locator('a[href="#/bestellungen"]:visible').first()).toBeVisible();
       await expect(page.locator('a[href="#/profil"]:visible').first()).toBeVisible();
@@ -286,13 +287,13 @@ test.describe('Kundenablauf', () => {
 
   test('Morgen unterwegs steht unter der Liste von heute', async ({ page }) => {
     await startseite(page);
-    const morgen = page.locator('.truck-reihe-morgen');
+    const morgen = page.locator('.truck-reihe-morgen, .kachel-morgen');
     await expect(morgen.first()).toBeVisible({ timeout: 15000 });
     // Diese Reihen sagen, dass es um morgen geht, und nicht "offen".
     await expect(morgen.first()).toContainText('Morgen');
-    await expect(morgen.first().locator('.marke-offen')).toHaveCount(0);
+    await expect(morgen.first().locator('.marke-offen, .kachel-offen')).toHaveCount(0);
     // Und sie stehen unter den Trucks von heute.
-    const heute = page.locator('.truck-reihe:not(.truck-reihe-morgen)');
+    const heute = page.locator('.truck-reihe:not(.truck-reihe-morgen), .kachel:not(.kachel-morgen)');
     const yHeute = (await heute.last().boundingBox()).y;
     const yMorgen = (await morgen.first().boundingBox()).y;
     expect(yMorgen).toBeGreaterThan(yHeute);
@@ -300,7 +301,7 @@ test.describe('Kundenablauf', () => {
 
   test('Die Bestellbedingungen stehen vor dem Bestellen', async ({ page }) => {
     await startseite(page);
-    await page.locator('.truck-reihe:not(.truck-reihe-morgen)').first().click();
+    await page.locator('.truck-reihe:not(.truck-reihe-morgen), .kachel:not(.kachel-morgen)').first().click();
     await page.getByRole('button', { name: /eins mehr/ }).first().click();
     await page.locator('.korb-balken').first().click();
     await page.getByRole('button', { name: 'Mit Google anmelden' }).click();
@@ -325,7 +326,7 @@ test.describe('Kundenablauf', () => {
 
 test('Nochmals bestellen füllt den Warenkorb mit der alten Bestellung', async ({ page }) => {
   await page.goto('/index.html');
-  await expect(page.locator('.truck-reihe').first()).toBeVisible({ timeout: 15000 });
+  await expect(page.locator('.truck-reihe, .kachel').first()).toBeVisible({ timeout: 15000 });
   const b = await page.evaluate(async () => {
     const { daten } = await import('./js/data.js');
     await daten.anmeldenGoogle();

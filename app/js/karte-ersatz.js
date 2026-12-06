@@ -117,9 +117,11 @@ export function ersatzKarte(halter, { aufTruck, aufOrt, aufLeer, aufGezeichnet }
 
   // Panel und Blatt der App liegen ueber der Karte. Was wichtig ist, gehoert
   // in den Teil, der frei bleibt.
-  const polster = ({ w, hh }) => (document.body.dataset.art === 'handy'
+  const polster = ({ w, hh, links }) => (document.body.dataset.art === 'handy'
     ? { l: 16, r: 16, o: 16, u: Math.round(hh * 0.54) }
-    : { l: Math.min(584, w * 0.55), r: 24, o: 24, u: 24 });
+    : links > 100
+      ? { l: 24, r: 24, o: 24, u: 24 }
+      : { l: Math.min(584, w * 0.55), r: 24, o: 24, u: 24 });
 
   const skMin = () => {
     const m = masse();

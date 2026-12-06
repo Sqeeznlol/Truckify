@@ -107,6 +107,6 @@ test.describe('Bereit für den Start', () => {
     await page.goto('/index.html#/gibtesnicht');
     await expect(sicht(page).locator('.leer .t3')).toHaveText('Seite nicht gefunden', { timeout: 15000 });
     await sicht(page).getByRole('button', { name: 'Zur Übersicht' }).click();
-    await expect(page.locator('.truck-reihe').first()).toBeVisible({ timeout: 15000 });
+    await expect(page.locator('.truck-reihe, .kachel').first()).toBeVisible({ timeout: 15000 });
   });
 });

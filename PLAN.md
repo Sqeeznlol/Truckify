@@ -517,3 +517,20 @@ Die App laeuft damit gegen die Datenbank, nicht mehr gegen die Demo.
       Mitglieder des Supabase-Teams und nur wenige pro Stunde. Fuer fremde
       Trucks reicht er nicht.
 - [ ] Julian: eigene E-Mail in die Tabelle `admins`.
+
+## Phase 15: Desktop wie die bekannten Liefer-Apps (V25)
+
+Vorlage war ein Screenshot von Uber Eats (Abholen) am Desktop.
+
+- [x] Leiste oben ueber die ganze Breite: Marke, Standort, Suche, Bestellungen,
+      Anmelden oder Profil, Warenkorb (mit Stueckzahl im Text, kein Abzeichen),
+      Hell und Dunkel. Die Leiste unten in der Liste faellt am Desktop weg.
+- [x] Liste links fest (halbe Breite), Karte rechts daneben statt darunter.
+- [x] Trucks als Kacheln in zwei Spalten. Mit Foto oben das Foto, ohne Foto
+      die Gerichte von heute mit Preisen. Darunter Name, «Offen bis» in Gruen,
+      Kueche, Ort, Distanz.
+- [x] Truck-Seite setzt den Truck immer auf die Karte, auch beim direkten
+      Oeffnen ueber einen Link.
+- [x] Handy unveraendert.
+- [ ] Fotos pro Gericht und Ansporn im Portal, ein Truckfoto hochzuladen.
+- [ ] Warenkorb und Bestellung am Desktop breiter gestalten (zwei Spalten).
