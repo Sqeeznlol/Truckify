@@ -34,10 +34,13 @@ begin
   -- Aufraeumen, falls ein frueherer Lauf haengen blieb.
   delete from auth.users where email like '%@truckify-test.invalid';
 
-  insert into auth.users (email) values ('anna@truckify-test.invalid')  returning id into v_anna;
-  insert into auth.users (email) values ('beat@truckify-test.invalid')  returning id into v_beat;
-  insert into auth.users (email) values ('clara@truckify-test.invalid') returning id into v_clara;
-  insert into auth.users (email) values ('dani@truckify-test.invalid')  returning id into v_dani;
+  -- Echtes Supabase setzt auf auth.users.id keinen Default, darum hier
+  -- von Hand erzeugen (anders als beim nachgebauten Schema fuer lokale
+  -- Tests).
+  insert into auth.users (id, email) values (gen_random_uuid(), 'anna@truckify-test.invalid')  returning id into v_anna;
+  insert into auth.users (id, email) values (gen_random_uuid(), 'beat@truckify-test.invalid')  returning id into v_beat;
+  insert into auth.users (id, email) values (gen_random_uuid(), 'clara@truckify-test.invalid') returning id into v_clara;
+  insert into auth.users (id, email) values (gen_random_uuid(), 'dani@truckify-test.invalid')  returning id into v_dani;
 
   raise notice '--- Aufbau ---';
 
