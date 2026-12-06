@@ -170,6 +170,55 @@ test.describe('Truck-Portal', () => {
     await expect(page.locator('.foto-vorschau img')).toBeHidden();
   });
 
+  test('Foto pro Gericht: hochladen, im Kundenmenü sehen, entfernen', async ({ page }) => {
+    const name = await alsTruck(page);
+    await page.getByRole('tab', { name: 'Tagesmenü' }).click();
+    await page.getByRole('button', { name: 'Gericht hinzufügen' }).click();
+
+    const anlegen = page.getByRole('dialog');
+    await anlegen.locator('input[type="text"]').first().fill('Fotoburger');
+    await anlegen.locator('input[inputmode="decimal"]').fill('14.00');
+    // Neu angelegt, noch kein Foto moeglich: das Feld fehlt, der Hinweis steht da.
+    await expect(anlegen.locator('input[type="file"]')).toHaveCount(0);
+    await expect(anlegen.getByText('Ein Foto lässt sich hinzufügen, sobald das Gericht gespeichert ist.')).toBeVisible();
+    await anlegen.getByRole('button', { name: 'Speichern' }).click();
+
+    // Zum Hinzufuegen des Fotos das gespeicherte Gericht erneut oeffnen.
+    await page.getByRole('heading', { name: 'Alle Gerichte' })
+      .locator('xpath=following-sibling::div[1]')
+      .locator('.reihe', { hasText: 'Fotoburger' }).click();
+    const bearbeiten = page.getByRole('dialog');
+    await expect(bearbeiten).toBeVisible();
+    await bearbeiten.locator('input[type="file"]').setInputFiles({
+      name: 'gericht.png', mimeType: 'image/png', buffer: PRUEFBILD
+    });
+    const bild = bearbeiten.locator('.foto-vorschau img');
+    await expect(bild).toBeVisible({ timeout: 15000 });
+    await expect(bild).toHaveAttribute('src', /^data:image\/jpeg/);
+    await bearbeiten.getByRole('button', { name: 'Schliessen' }).click();
+
+    // Die Liste im Portal zeigt die Miniatur sofort.
+    await expect(
+      page.locator('.reihe', { hasText: 'Fotoburger' }).locator('img')
+    ).toBeVisible();
+
+    // Auf der Truck-Seite sieht der Kunde dasselbe Foto im Tagesmenü.
+    await page.goto('/index.html');
+    await page.locator('.truck-reihe, .kachel', { hasText: name }).first().click();
+    const menuFoto = page.locator('.menu-posten', { hasText: 'Fotoburger' }).locator('img.menu-foto');
+    await expect(menuFoto).toBeVisible({ timeout: 15000 });
+
+    // Entfernen klappt ebenso.
+    await page.goto('/index.html#/portal');
+    await page.getByRole('tab', { name: 'Tagesmenü' }).click();
+    await page.getByRole('heading', { name: 'Alle Gerichte' })
+      .locator('xpath=following-sibling::div[1]')
+      .locator('.reihe', { hasText: 'Fotoburger' }).click();
+    const weg = page.getByRole('dialog');
+    await weg.getByRole('button', { name: 'Entfernen' }).click();
+    await expect(weg.locator('.foto-vorschau img')).toBeHidden();
+  });
+
   test('Standort auf einen Platz des Betreibers setzen', async ({ page }) => {
     await alsTruck(page);
     await page.getByRole('tab', { name: 'Standort' }).click();

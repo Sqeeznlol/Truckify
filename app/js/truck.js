@@ -344,6 +344,8 @@ async function tabMenu(ctx, truck, rumpf) {
     liste.append(reihe({
       titel: p.name,
       text: [p.beschreibung, chf(p.preis), p.verfuegbar ? null : 'nicht verfügbar'].filter(Boolean).join(' · '),
+      links: h('div', { class: 'truck-foto', style: 'width:48px;height:48px' },
+        p.foto ? h('img', { src: p.foto, alt: '' }) : h('div', { class: 'foto-leer' })),
       pfeil: true,
       aufKlick: () => gerichtFenster(ctx, truck.id, p)
     }));
@@ -385,6 +387,88 @@ function zeitFeld(wert) {
   );
 }
 
+/**
+ * Foto eines Gerichts waehlen, verkleinern und hochladen. Wie fotoFeld()
+ * beim Truck, nur landet das Bild im Ordner des Trucks neben dessen
+ * eigenem Foto (die Zugriffsregel prueft nur den Truck, nicht die Datei).
+ * Braucht ein schon gespeichertes Gericht, wegen dessen Kennung.
+ */
+function gerichtFotoFeld(ctx, truckId, posten) {
+  const bild = h('img', { alt: '', hidden: !posten.foto });
+  if (posten.foto) bild.src = posten.foto;
+  const leer = h('div', { class: 'foto-leer', hidden: !!posten.foto });
+  const vorschau = h('div', { class: 'foto-vorschau', style: 'max-width:220px' }, bild, leer);
+
+  const fehlerEl = h('p', { class: 'feld-fehler' });
+  const wahl = h('input', {
+    type: 'file', accept: 'image/jpeg,image/png,image/webp', hidden: true
+  });
+  const waehlen = h('button', { class: 'knopf knopf-rand', type: 'button', text: posten.foto ? 'Foto ersetzen' : 'Foto wählen' });
+  const weg = h('button', { class: 'knopf knopf-rand', type: 'button', text: 'Entfernen', hidden: !posten.foto });
+
+  let letzteVorschau = null;
+  const zeigen = (adresse) => {
+    vorschauWeg(letzteVorschau);
+    letzteVorschau = adresse && adresse.startsWith('blob:') ? adresse : null;
+    bild.src = adresse || '';
+    bild.hidden = !adresse;
+    leer.hidden = !!adresse;
+    weg.hidden = !adresse;
+    waehlen.textContent = adresse ? 'Foto ersetzen' : 'Foto wählen';
+  };
+
+  const speichern = async (foto) => {
+    const voll = await daten.menuPostenSpeichern(truckId, {
+      id: posten.id, name: posten.name, beschreibung: posten.beschreibung,
+      preis: posten.preis, verfuegbar: posten.verfuegbar, foto
+    });
+    posten.foto = voll.foto;
+  };
+
+  waehlen.addEventListener('click', () => wahl.click());
+  wahl.addEventListener('change', async () => {
+    const datei = wahl.files && wahl.files[0];
+    wahl.value = '';
+    if (!datei) return;
+    fehlerEl.textContent = '';
+    waehlen.disabled = true;
+    waehlen.textContent = 'Wird geladen…';
+    try {
+      const { blob, adresse } = await bildAufbereiten(datei);
+      zeigen(adresse);
+      const url = await daten.fotoHochladen(truckId, blob);
+      await speichern(url);
+      zeigen(url);
+      meldung('Foto gespeichert');
+      ctx.neuZeichnen();
+    } catch (e) {
+      fehlerEl.textContent = e.message;
+      zeigen(posten.foto || null);
+    } finally {
+      waehlen.disabled = false;
+    }
+  });
+
+  weg.addEventListener('click', async () => {
+    fehlerEl.textContent = '';
+    try {
+      await speichern(null);
+      zeigen(null);
+      meldung('Foto entfernt');
+      ctx.neuZeichnen();
+    } catch (e) { fehlerEl.textContent = e.message; }
+  });
+
+  return h('div', { class: 'block' },
+    h('label', { text: 'Foto' }),
+    vorschau,
+    h('p', { class: 'klein gedimmt', text: 'Ein Bild vom Gericht. Wird vor dem Hochladen verkleinert, der Aufnahmeort fällt dabei weg.' }),
+    fehlerEl,
+    h('div', { style: 'display:flex;gap:10px;flex-wrap:wrap' }, waehlen, weg),
+    wahl
+  );
+}
+
 function gerichtFenster(ctx, truckId, posten) {
   const name = h('input', { class: 'feld', type: 'text', maxlength: '80', value: posten?.name || '', placeholder: 'Zum Beispiel Cheeseburger' });
   const text = h('textarea', { class: 'feld', maxlength: '200', placeholder: 'Zutaten (freiwillig)' }, posten?.beschreibung || '');
@@ -402,7 +486,7 @@ function gerichtFenster(ctx, truckId, posten) {
     try {
       const gespeichert = await daten.menuPostenSpeichern(truckId, {
         id: posten?.id, name: name.value, beschreibung: text.value,
-        preis: rappen, verfuegbar: verfuegbar.checked
+        preis: rappen, verfuegbar: verfuegbar.checked, foto: posten?.foto || null
       });
       // Ein neues Gericht gehoert ins heutige Angebot. Wer es anlegt, will
       // es verkaufen, und zwei getrennte Schritte dafuer versteht niemand.
@@ -439,7 +523,11 @@ function gerichtFenster(ctx, truckId, posten) {
       h('div', { class: 'feld-gruppe' }, h('label', { text: 'Preis in Franken' }), preis),
       h('label', { style: 'display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer' },
         verfuegbar, h('span', { text: 'Verfügbar' })),
-      fehlerEl
+      fehlerEl,
+      posten ? h('div', { class: 'trenner', style: 'margin:8px 0' }) : null,
+      posten
+        ? gerichtFotoFeld(ctx, truckId, posten)
+        : h('p', { class: 'klein gedimmt', text: 'Ein Foto lässt sich hinzufügen, sobald das Gericht gespeichert ist.' })
     ),
     fuss
   });

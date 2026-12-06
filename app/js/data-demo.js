@@ -644,10 +644,14 @@ class DemoDaten {
     if (posten.id) {
       const m = this.db.menuPosten.find((x) => x.id === posten.id && x.truckId === truckId);
       if (!m) throw fehler('nicht-gefunden', 'Gericht nicht gefunden');
+      // Anders als bei einer echten Adresse aus dem Speicher ist das Foto
+      // hier eine ganze data-Adresse (siehe fotoHochladen oben) und damit
+      // laenger als 400 Zeichen. Die Grenze gilt nur fuer die Datenbank.
       Object.assign(m, {
         name, preis,
         beschreibung: begrenzen(posten.beschreibung, 200),
-        verfuegbar: posten.verfuegbar !== false
+        verfuegbar: posten.verfuegbar !== false,
+        foto: posten.foto || null
       });
       this.#melden('menu', m);
       return { ...m };
@@ -657,7 +661,8 @@ class DemoDaten {
     const neu = {
       id: `${truckId}-m${zufallId(6)}`, truckId, name, preis,
       beschreibung: begrenzen(posten.beschreibung, 200),
-      verfuegbar: posten.verfuegbar !== false, foto: null
+      verfuegbar: posten.verfuegbar !== false,
+      foto: posten.foto || null
     };
     this.db.menuPosten.push(neu);
     this.#melden('menu', neu);

@@ -16,6 +16,11 @@ import { statusWechselPruefen, signalZuruecksetzen } from './signal.js';
 
 const NAH = 25000; // bis hier gilt ein Truck als in der Nähe
 
+/** Bild eines Gerichts, oder nichts, wenn keines hochgeladen ist. */
+function gerichtFoto(p) {
+  return p.foto ? h('img', { class: 'menu-foto', src: p.foto, alt: '' }) : null;
+}
+
 /* ---------- Warenkorb ---------- */
 
 export const korb = {
@@ -382,9 +387,11 @@ function truckKachel(e, ctx, { morgen = false } = {}) {
 
   // Ohne Foto zeigt die Flaeche, was es heute gibt, mit Preisen. Das sagt
   // mehr als ein Platzhalter und ist echte Information.
-  const bild = truck.foto
+  // Zuerst das Foto des Trucks, sonst das erste Foto eines Gerichts von heute.
+  const foto = truck.foto || menuVorschau.find((m) => m.foto)?.foto || null;
+  const bild = foto
     ? h('div', { class: 'kachel-bild' },
-      h('img', { src: truck.foto, alt: '', loading: 'lazy', decoding: 'async' }))
+      h('img', { src: foto, alt: '', loading: 'lazy', decoding: 'async' }))
     : h('div', { class: 'kachel-bild kachel-menu' },
       menuVorschau.length
         ? menuVorschau.map((m) => h('div', { class: 'kachel-gericht' },
@@ -401,7 +408,7 @@ function truckKachel(e, ctx, { morgen = false } = {}) {
     truck.kueche,
     ortKurz(plan?.adresse),
     meter !== null ? distanzText(meter) : null,
-    abPreis !== null && truck.foto ? `ab ${chf(abPreis)}` : null
+    abPreis !== null && foto ? `ab ${chf(abPreis)}` : null
   ].filter(Boolean);
 
   return h('button', {
@@ -762,6 +769,7 @@ export async function ansichtTruck(ctx, truckId) {
 
       liste.append(
         h('div', { class: `menu-posten${p.verfuegbar ? '' : ' menu-posten-aus'}` },
+          gerichtFoto(p),
           h('div', { class: 'menu-posten-text' },
             h('div', { style: 'font-weight:560' }, p.name),
             p.beschreibung ? h('div', { class: 'klein gedimmt', text: p.beschreibung }) : null,
@@ -988,6 +996,7 @@ export async function ansichtWarenkorb(ctx) {
 
       liste.append(
         h('div', { class: 'menu-posten' },
+          gerichtFoto(p),
           h('div', { class: 'menu-posten-text' },
             h('div', { style: 'font-weight:560', text: p.name }),
             h('div', { class: 'klein gedimmt zahl', text: `à ${chf(p.preis)}` })

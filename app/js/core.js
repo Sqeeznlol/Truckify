@@ -437,12 +437,12 @@ export function leerZustand(titel, text, aktion) {
 }
 
 /** Reihe in einer Feldkarte. */
-export function reihe({ titel, text, rechts, pfeil, aufKlick, marke }) {
+export function reihe({ titel, text, links, rechts, pfeil, aufKlick, marke }) {
   const inhalt = h('div', { class: 'reihe-inhalt' },
     h('div', { class: 'reihe-titel kappen-2', style: 'font-weight:560' }, titel, marke ? ' ' : null, marke || null),
     text ? h('div', { class: 'klein gedimmt kappen-2', text }) : null
   );
-  const kinder = [inhalt, rechts || null, pfeil ? h('span', { class: 'reihe-pfeil' }, zeichen('weiter')) : null];
+  const kinder = [links || null, inhalt, rechts || null, pfeil ? h('span', { class: 'reihe-pfeil' }, zeichen('weiter')) : null];
   return aufKlick
     ? h('button', { class: 'reihe', type: 'button', onclick: aufKlick }, kinder)
     : h('div', { class: 'reihe reihe-still' }, kinder);
