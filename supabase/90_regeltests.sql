@@ -546,8 +546,16 @@ begin
     'sub', nullif(current_setting('request.jwt.claim.sub', true), ''),
     'email', nullif(current_setting('request.jwt.claim.email', true), '')
   )::text, true);
-  delete from storage.objects where bucket_id = 'truck-fotos'
-     and name like v_truck_a::text || '/%' or name like v_truck_b::text || '/%';
+  -- Echtes Supabase sperrt das direkte Loeschen aus storage.objects
+  -- (nur ueber die Storage API). Die beiden Testfotos sind reine
+  -- Metadaten ohne echte Datei und bleiben darum stehen; wer mag,
+  -- entfernt sie im Dashboard unter Storage > truck-fotos.
+  begin
+    delete from storage.objects where bucket_id = 'truck-fotos'
+       and (name like v_truck_a::text || '/%' or name like v_truck_b::text || '/%');
+  exception when others then
+    raise notice 'HINWEIS Testfotos in storage.objects konnten nicht automatisch geloescht werden: %', sqlerrm;
+  end;
   delete from public.push_abos where endpunkt like 'https://push.test.invalid/%';
   delete from public.reports where grund in ('Test', 'Direkt');
   delete from public.spots where id = v_spot;
