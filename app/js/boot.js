@@ -78,6 +78,29 @@ function blattStufe(stufe) {
   const s = STUFEN.includes(stufe) ? stufe : 'mitte';
   blatt.dataset.stufe = s;
   ablage.schreib('blatt-stufe', s);
+  umschalterZeichnen();
+}
+
+/* Knopf "Liste" und "Karte" auf dem Handy, wie bei bekannten Karten-Apps.
+   Er wechselt zwischen ganzer Liste und Karte mit kleinem Blatt. Ziehen am
+   Griff geht weiter, der Knopf ist nur der Weg, den jeder sofort findet. */
+function umschalterZeichnen() {
+  let knopf = $('#umschalter');
+  if (!knopf) {
+    knopf = h('button', { id: 'umschalter', type: 'button', class: 'umschalter' });
+    knopf.addEventListener('click', () => {
+      blattStufe($('#blatt')?.dataset.stufe === 'gross' ? 'klein' : 'gross');
+    });
+    document.body.append(knopf);
+  }
+  const route = router ? router.jetzt().name : 'start';
+  const zeigen = zustand.get().art === 'handy' && route === 'start' && !korb.anzahl()
+    && $('#blatt') && !$('#blatt').hidden;
+  knopf.hidden = !zeigen;
+  if (!zeigen) return;
+  const gross = $('#blatt').dataset.stufe === 'gross';
+  knopf.replaceChildren(zeichen(gross ? 'karte' : 'liste', 17), h('span', { text: gross ? 'Karte' : 'Liste' }));
+  knopf.setAttribute('aria-label', gross ? 'Karte zeigen' : 'Liste zeigen');
 }
 
 function blattZiehenEinrichten() {
@@ -174,6 +197,7 @@ const LEISTE = [
 
 function leisteZeichnen() {
   obenZeichnen();
+  umschalterZeichnen();
   const leiste = $('#leiste');
   if (!leiste) return;
   const jetzt = router ? router.jetzt() : { name: 'start' };
@@ -201,8 +225,8 @@ function obenBauen() {
     class: 'oben-ort', type: 'button', onclick: () => standortFenster(ctx)
   });
   const feld = h('input', {
-    class: 'feld', type: 'search', placeholder: 'Truck oder Gericht suchen',
-    autocomplete: 'off', 'aria-label': 'Trucks durchsuchen', maxlength: '80'
+    class: 'feld', type: 'search', placeholder: 'Wägeli oder Gericht suchen',
+    autocomplete: 'off', 'aria-label': 'Wägeli durchsuchen', maxlength: '80'
   });
   feld.value = suchText();
   feld.addEventListener('input', () => {

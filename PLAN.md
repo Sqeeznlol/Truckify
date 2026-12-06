@@ -617,3 +617,14 @@ Vorlage war ein Screenshot von Uber Eats (Abholen) am Desktop.
       Ablauf als Truck (eintragen, im Portal fuellen, als Betreiber pruefen).
 - [ ] Julian: 95_testtrucks.sql ausfuehren, Google einschalten, eigene
       E-Mail in admins.
+
+## Phase 19: «Wägeli» und Liste auf dem Handy (V30)
+
+- [x] Kunde sieht «Wägeli» statt «Truck» (Liste, Suche, Truck-Seite,
+      Warenkorb, leere Zustände). Portal, Verwaltung und Rechtstexte
+      bleiben bei «Truck».
+- [x] Handy: Knopf «Liste» und «Karte» unten in der Mitte, wechselt das
+      Blatt zwischen ganz offen und klein. Nur auf der Startseite und nur,
+      solange der Warenkorb leer ist. Desktop zeigt Liste und Karte schon
+      nebeneinander.
+- [x] 146 Tests gruen, Screenshots Handy hell und dunkel, Desktop.

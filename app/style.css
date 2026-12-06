@@ -735,6 +735,17 @@ body[data-art='handy'] #blatt[data-stufe='gross'] { --blatt-y: 0%; }
   text-decoration: none;
 }
 #leiste a svg { width: 23px; height: 23px; }
+
+.umschalter {
+  position: fixed; z-index: 9; left: 50%; transform: translateX(-50%);
+  bottom: calc(var(--leiste) + 16px + env(safe-area-inset-bottom));
+  display: inline-flex; align-items: center; gap: 8px;
+  min-height: 44px; padding: 0 20px; border: 0; border-radius: 999px;
+  background: var(--fg); color: var(--bg);
+  font: inherit; font-size: var(--klein); font-weight: 600; cursor: pointer;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25);
+}
+.umschalter[hidden], body[data-art='desktop'] .umschalter { display: none; }
 #leiste a[aria-current='page'] { color: var(--fg); }
 
 body[data-art='handy'] .karte-knoepfe { right: 12px; top: calc(12px + env(safe-area-inset-top)); }

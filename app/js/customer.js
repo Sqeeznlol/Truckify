@@ -118,16 +118,16 @@ export async function ansichtEntdecken(ctx) {
   listeNeu = null;
   if (!mitStandort.length) {
     wurzel.append(leerZustand(
-      'Heute steht kein Truck',
+      'Heute steht kein Wägeli',
       morgen.length
-        ? 'Für heute hat sich kein Truck eingetragen. Morgen sind wieder welche unterwegs.'
-        : 'Für heute hat sich kein Truck eingetragen. Morgen wieder vorbeischauen.',
+        ? 'Für heute hat sich kein Wägeli eingetragen. Morgen sind wieder welche unterwegs.'
+        : 'Für heute hat sich kein Wägeli eingetragen. Morgen wieder vorbeischauen.',
       // Steht heute und morgen keiner da, ist das der wichtigste Weg auf
       // der Seite: Trucks gewinnen. Dann ist der Knopf der Hauptknopf.
       h('button', {
         class: `knopf ${morgen.length ? 'knopf-rand' : 'knopf-haupt'}`, type: 'button',
         onclick: () => ctx.router.geh('portal')
-      }, 'Ich habe einen Truck')
+      }, 'Ich habe einen Foodtruck')
     ));
     if (morgen.length) {
       wurzel.append(h('div', { class: 'block', style: 'gap:4px;margin:20px 0 10px' },
@@ -167,8 +167,8 @@ export async function ansichtEntdecken(ctx) {
   const suchbar = mitStandort.length >= 6 && zustand.get().art !== 'desktop';
   const feld = h('input', {
     class: 'feld', type: 'search', value: filter.text,
-    placeholder: 'Truck, Küche oder Gericht', autocomplete: 'off',
-    'aria-label': 'Trucks durchsuchen'
+    placeholder: 'Wägeli, Küche oder Gericht', autocomplete: 'off',
+    'aria-label': 'Wägeli durchsuchen'
   });
   const chips = h('div', { class: 'chips' });
 
@@ -230,7 +230,7 @@ export async function ansichtEntdecken(ctx) {
       .filter((v) => v && v > jetzt)
       .sort();
     zaehler.replaceChildren(document.createTextNode(
-      `${sichtbar.length} ${sichtbar.length === 1 ? 'Truck' : 'Trucks'}` +
+      `${sichtbar.length} Wägeli` +
       (offenAnzahl ? ` · ${offenAnzahl} jetzt offen`
         : spaeter.length ? ` · offen ab ${spaeter[0]}`
           : ' · heute niemand mehr offen')
@@ -606,9 +606,9 @@ export async function ansichtTruck(ctx, truckId) {
   const tag = isoTag();
   let truck;
   try { truck = await daten.truck(truckId); }
-  catch { return fehlerAnsicht(ctx, 'Truck nicht gefunden', 'Dieser Truck steht nicht mehr zur Verfügung.'); }
+  catch { return fehlerAnsicht(ctx, 'Wägeli nicht gefunden', 'Dieses Wägeli steht nicht mehr zur Verfügung.'); }
   if (truck.ausgeblendet || !truck.geprueft) {
-    return fehlerAnsicht(ctx, 'Truck nicht verfügbar', 'Dieser Truck ist zurzeit nicht sichtbar.');
+    return fehlerAnsicht(ctx, 'Wägeli nicht verfügbar', 'Dieses Wägeli ist zurzeit nicht sichtbar.');
   }
 
   const [plaene, posten, bewertungen] = await Promise.all([
@@ -786,14 +786,14 @@ export async function ansichtTruck(ctx, truckId) {
     menuBlock.append(liste);
 
     if (!truck.vorbestellung) {
-      menuBlock.append(hinweisKasten('Dieser Truck nimmt keine Vorbestellungen. Vor Ort bestellen.',
+      menuBlock.append(hinweisKasten('Dieses Wägeli nimmt keine Vorbestellungen. Vor Ort bestellen.',
         truck.telefon ? { text: 'Anrufen', href: `tel:${truck.telefon.replace(/\s/g, '')}` } : null));
     } else if (plan?.ausverkauft) {
-      menuBlock.append(hinweisKasten('Dieser Truck ist für heute ausverkauft.'));
+      menuBlock.append(hinweisKasten('Dieses Wägeli ist für heute ausverkauft.'));
     } else if (!offen) {
       menuBlock.append(hinweisKasten(plan
         ? `Vorbestellen ist von ${plan.von} bis ${plan.bis} möglich.`
-        : 'Dieser Truck steht heute nirgends.'));
+        : 'Dieses Wägeli steht heute nirgends.'));
     }
     menuBlock.append(balken);
     neuRechnen();
@@ -816,7 +816,7 @@ export async function ansichtTruck(ctx, truckId) {
     ));
   }
   angaben.append(reihe({
-    titel: 'Diesen Truck melden',
+    titel: 'Dieses Wägeli melden',
     text: 'Falsche Angaben, Hygiene oder etwas anderes',
     pfeil: true,
     aufKlick: () => meldeFenster(truckId)
@@ -880,7 +880,7 @@ async function bewertungsBlock(ctx, truck, bewertungen) {
     block.append(h('button', {
       class: 'knopf knopf-rand knopf-breit', type: 'button',
       onclick: () => bewertenFenster(ctx, truck.id)
-    }, zeichen('stern'), 'Diesen Truck bewerten'));
+    }, zeichen('stern'), 'Dieses Wägeli bewerten'));
   }
   return block;
 }
@@ -925,7 +925,7 @@ function bewertenFenster(ctx, truckId) {
 
 function meldeFenster(truckId) {
   const grund = h('select', { class: 'feld' },
-    ...['Falsche Angaben', 'Truck steht nicht da', 'Hygiene', 'Preise stimmen nicht', 'Anderes']
+    ...['Falsche Angaben', 'Wägeli steht nicht da', 'Hygiene', 'Preise stimmen nicht', 'Anderes']
       .map((g) => h('option', { value: g, text: g }))
   );
   const text = h('textarea', { class: 'feld', placeholder: 'Was ist passiert? (freiwillig)', maxlength: '400' });
@@ -939,7 +939,7 @@ function meldeFenster(truckId) {
     } catch (e) { meldung(e.message, 'fehler'); }
   });
   zu = fenster({
-    titel: 'Truck melden',
+    titel: 'Wägeli melden',
     rumpf: h('div', { class: 'block' },
       h('div', { class: 'feld-gruppe' }, h('label', { text: 'Grund' }), grund),
       h('div', { class: 'feld-gruppe' }, h('label', { text: 'Beschreibung' }), text)
@@ -955,8 +955,8 @@ export async function ansichtWarenkorb(ctx) {
   if (!k) {
     return {
       art: 'seite', titel: 'Warenkorb', zurueck: true,
-      el: leerZustand('Der Warenkorb ist leer', 'Zuerst einen Truck und ein Gericht wählen.',
-        h('button', { class: 'knopf knopf-haupt', type: 'button', onclick: () => ctx.router.geh('') }, 'Trucks ansehen'))
+      el: leerZustand('Der Warenkorb ist leer', 'Zuerst ein Wägeli und ein Gericht wählen.',
+        h('button', { class: 'knopf knopf-haupt', type: 'button', onclick: () => ctx.router.geh('') }, 'Wägeli ansehen'))
     };
   }
 
@@ -967,7 +967,7 @@ export async function ansichtWarenkorb(ctx) {
     posten = await daten.tagesmenu(k.truckId, isoTag());
   } catch {
     korb.leeren();
-    return fehlerAnsicht(ctx, 'Truck nicht verfügbar', 'Der Warenkorb wurde geleert.');
+    return fehlerAnsicht(ctx, 'Wägeli nicht verfügbar', 'Der Warenkorb wurde geleert.');
   }
 
   const mengen = new Map(k.posten.map((p) => [p.menuPostenId, p.menge]));
@@ -1074,10 +1074,10 @@ export async function ansichtWarenkorb(ctx) {
     // steht jemand mit Karte vor einem Truck, der nur Bargeld nimmt.
     h('div', { class: 'feldkarte' },
       reihe({
-        titel: 'Zahlung vor Ort beim Truck',
+        titel: 'Zahlung vor Ort beim Wägeli',
         text: truck.zahlung?.length
           ? truck.zahlung.map((z) => ZAHLUNG_NAMEN[z] || z).join(', ')
-          : 'Der Truck sagt vor Ort, was er annimmt'
+          : 'Das Wägeli sagt vor Ort, was es annimmt'
       })
     )
   );
@@ -1103,7 +1103,7 @@ export async function ansichtWarenkorb(ctx) {
     const name = vorname.value.trim();
     if (name.length < 2) {
       vorname.classList.add('ist-fehler');
-      fehlerEl.textContent = 'Vorname fehlt. Der Truck ruft damit die Bestellung auf.';
+      fehlerEl.textContent = 'Vorname fehlt. Das Wägeli ruft damit die Bestellung auf.';
       vorname.focus();
       return;
     }
@@ -1164,8 +1164,8 @@ function abholZeiten(plan) {
 /* ---------- Bestellung verfolgen ---------- */
 
 const BAHN = [
-  ['neu', 'Bestellt', 'Der Truck hat die Bestellung erhalten'],
-  ['angenommen', 'Angenommen', 'Der Truck kocht'],
+  ['neu', 'Bestellt', 'Das Wägeli hat die Bestellung erhalten'],
+  ['angenommen', 'Angenommen', 'Das Wägeli kocht'],
   ['bereit', 'Bereit', 'Zum Abholen bereit'],
   ['abgeholt', 'Abgeholt', 'Guten Appetit']
 ];
@@ -1186,7 +1186,7 @@ export async function ansichtBestellung(ctx, id) {
       h('div', { class: 'nummer-karte' },
         h('span', { class: 'marke marke-rot', text: STATUS_TEXT[b.status] }),
         h('p', { class: 'klein gedimmt', style: 'text-align:center;margin-top:6px',
-          text: b.status === 'abgelehnt' ? 'Der Truck konnte die Bestellung nicht annehmen.' : 'Du hast storniert.' })
+          text: b.status === 'abgelehnt' ? 'Das Wägeli konnte die Bestellung nicht annehmen.' : 'Du hast storniert.' })
       )
     );
   } else {
@@ -1285,7 +1285,7 @@ export async function ansichtBestellung(ctx, id) {
       onclick: async () => {
         if (!(await frage({
           titel: 'Bestellung stornieren?',
-          text: 'Der Truck sieht die Stornierung sofort.',
+          text: 'Das Wägeli sieht die Stornierung sofort.',
           jaText: 'Stornieren', gefaehrlich: true
         }))) return;
         try { await daten.stornieren(b.id); meldung('Storniert'); ctx.neuZeichnen(); }
@@ -1343,8 +1343,8 @@ export async function ansichtBestellungen(ctx) {
     return {
       art: 'entdecken', titel: 'Bestellungen', el: leerZustand(
         'Noch keine Bestellung',
-        'Wähle einen Truck und bestelle vor. Du siehst hier den Status und die Abholnummer.',
-        h('button', { class: 'knopf knopf-haupt', type: 'button', onclick: () => ctx.router.geh('') }, 'Trucks ansehen')
+        'Wähle ein Wägeli und bestelle vor. Du siehst hier den Status und die Abholnummer.',
+        h('button', { class: 'knopf knopf-haupt', type: 'button', onclick: () => ctx.router.geh('') }, 'Wägeli ansehen')
       ),
       kartenPunkte: null
     };

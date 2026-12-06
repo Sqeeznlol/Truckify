@@ -212,11 +212,11 @@ test.describe('Kundenablauf', () => {
     const alle = await heute.count();
     expect(alle).toBeGreaterThan(1);
 
-    await page.locator('input[aria-label="Trucks durchsuchen"]:visible').fill('kaffee');
+    await page.locator('input[aria-label="Wägeli durchsuchen"]:visible').fill('kaffee');
     await expect(heute).toHaveCount(1);
     await expect(heute.first()).toContainText('Kaffeewagen');
 
-    await page.locator('input[aria-label="Trucks durchsuchen"]:visible').fill('gibtsnicht');
+    await page.locator('input[aria-label="Wägeli durchsuchen"]:visible').fill('gibtsnicht');
     await expect(page.locator('.truck-reihe, .kachel')).toHaveCount(0);
     const zurueck = page.getByRole('button', { name: 'Filter zurücksetzen' });
     await zurueck.scrollIntoViewIfNeeded();
@@ -275,7 +275,7 @@ test.describe('Kundenablauf', () => {
   test('Ein unbekannter Truck meldet das einmal, nicht zweimal', async ({ page }) => {
     await startseite(page);
     await page.goto('/index.html#/truck/gibtsnicht');
-    await expect(page.getByText('Truck nicht gefunden')).toHaveCount(1);
+    await expect(page.getByText('Wägeli nicht gefunden')).toHaveCount(1);
     await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
   });
 
@@ -307,7 +307,7 @@ test.describe('Kundenablauf', () => {
     await page.getByRole('button', { name: 'Mit Google anmelden' }).click();
 
     // Zahlungsart und Bedingungen stehen im Warenkorb, nicht erst danach.
-    await expect(page.getByText('Zahlung vor Ort beim Truck')).toBeVisible();
+    await expect(page.getByText('Zahlung vor Ort beim Wägeli')).toBeVisible();
     await page.getByRole('button', { name: 'Bestellbedingungen' }).click();
     await expect(page.getByRole('heading', { name: 'Bestellbedingungen' })).toBeVisible();
     await expect(page.getByText('vermittelt nur')).toBeVisible();
