@@ -27,11 +27,29 @@ selbst anmeldest):
 insert into public.admins (email) values ('deine@adresse.ch');
 ```
 
-4. Unter **Authentication**, **Sign In / Providers**: **Google**
-einschalten, Client-ID und Secret aus der Google Cloud Console eintragen.
-Als Redirect-URI bei Google `https://udnhdfkppdoqipdiapui.supabase.co/auth/v1/callback`
-eintragen. **Anonymous sign-ins** ist bereits ausgeschaltet, Site URL
-und Redirect URLs sind bereits gesetzt.
+4. Anmeldung mit Google einschalten. Zuerst in der Google Cloud Console
+(<https://console.cloud.google.com>):
+   1. Oben ein Projekt wählen oder **Neues Projekt** «Truckify» anlegen.
+   2. **APIs & Dienste**, **OAuth-Zustimmungsbildschirm** (heisst teils
+      **Google Auth Platform**, **Branding**): App-Name «Truckify»,
+      Support-E-Mail, Zielgruppe **Extern**. Speichern.
+   3. **Clients** (oder **Anmeldedaten**), **Client erstellen**, Typ
+      **Webanwendung**, Name «Truckify».
+   4. **Autorisierte JavaScript-Quellen**: die Adresse der App, zum Beispiel
+      `https://truckify.pages.dev` und später `https://truckify.ch`.
+   5. **Autorisierte Weiterleitungs-URIs**:
+      `https://udnhdfkppdoqipdiapui.supabase.co/auth/v1/callback`
+   6. **Erstellen**. Client-ID und Clientschlüssel (Secret) erscheinen.
+   7. Unter **Zielgruppe** (oder **OAuth-Zustimmungsbildschirm**) die App
+      **veröffentlichen**. Im Testmodus können sich nur eingetragene
+      Testnutzer anmelden.
+
+   Dann in Supabase unter **Authentication**, **Sign In / Providers**,
+   **Google**: einschalten, Client-ID und Secret einfügen, speichern.
+   Die beiden Werte nie in den Chat oder ins Repo.
+   **Anonymous sign-ins** ist bereits ausgeschaltet. Unter **URL
+   Configuration** muss die Adresse der App bei **Site URL** und, mit `/**`
+   am Ende, bei **Redirect URLs** stehen.
 5. Unter **Project Settings**, **API Keys**: **Project URL** und
 **Publishable Key** sind bereits in `app/js/konfig.js` eingetragen.
 `service_role`/**Secret Key** gehört nie in diese Datei und nie in den Chat.
@@ -40,6 +58,23 @@ unter **Authentication**, **Emails**, **SMTP Settings** die eigenen
 SMTP-Zugangsdaten eintragen. Der eingebaute Versand von Supabase schickt
 E-Mail-Links nur an Mitglieder des eigenen Supabase-Teams und nur wenige
 pro Stunde — für fremde Trucks reicht das nicht.
+
+7. Testtrucks zum Ausprobieren: `supabase/95_testtrucks.sql` im SQL
+Editor ausführen. Das legt sechs erfundene Trucks an (Zug, Cham, Baar,
+Rotkreuz, Luzern, Zürich), mit Gerichten, Tagesmenü und Standort für heute
+und die nächsten 13 Tage, je 10:30 bis 20:30. Jeder sagt in der
+Beschreibung, dass er ein Testeintrag ist. Nach zwei Wochen nochmals
+ausführen, dann beginnen die Standorte wieder ab heute. Vor dem echten
+Start mit `supabase/96_testtrucks_weg.sql` alles entfernen.
+
+8. Als Truck ausprobieren: in der App **Profil**, **Truck-Portal**, mit
+Google anmelden, **Truck eintragen**. Danach Gerichte und Fotos
+(**Tagesmenü**), Standort (**Standort**) und Truckfoto (**Profil**)
+erfassen. Ein neuer Truck ist erst sichtbar, wenn der Betreiber ihn
+prüft: **Profil**, **Verwaltung**, **Trucks**, den Truck antippen, **Geprüft** ankreuzen, **Speichern**. Dafür muss die
+eigene E-Mail in `admins` stehen (Schritt 3). Pro Google-Konto gibt es
+einen Truck. Zum Testen als Kunde und als Truck darum zwei Konten nehmen,
+zum Beispiel am Handy und am Computer.
 
 Danach läuft die App gegen die Datenbank statt gegen Beispiel-Daten.
 

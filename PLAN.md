@@ -603,3 +603,17 @@ Vorlage war ein Screenshot von Uber Eats (Abholen) am Desktop.
       Leiste oben, wie bei Uber Eats. Anmelden und Hell/Dunkel stehen auf
       dem Handy im Profil, der Warenkorb erscheint als Balken, sobald etwas
       drin liegt. Die dunkle Karte wechselt schon mit.
+
+## Phase 18: Testtrucks im echten Projekt
+
+- [x] `supabase/95_testtrucks.sql`: sechs erfundene Trucks mit Gerichten,
+      Tagesmenue und Standort fuer 14 Tage. Inhaber sind Zugaenge
+      `@testtrucks.invalid` ohne Anmeldung. Beschreibung sagt «Testeintrag».
+      Lokal gegen Postgres 16 mit dem ganzen Schema geprueft: laeuft
+      zweimal hintereinander ohne Fehler, anonym sichtbar sind 6 Trucks,
+      6 Standorte und 18 Gerichte fuer heute.
+- [x] `supabase/96_testtrucks_weg.sql` entfernt alles wieder (geprueft).
+- [x] `EINRICHTEN.md`: Google Cloud Console Schritt fuer Schritt, Testtrucks,
+      Ablauf als Truck (eintragen, im Portal fuellen, als Betreiber pruefen).
+- [ ] Julian: 95_testtrucks.sql ausfuehren, Google einschalten, eigene
+      E-Mail in admins.
