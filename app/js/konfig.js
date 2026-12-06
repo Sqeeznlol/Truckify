@@ -40,8 +40,8 @@ export const konfig = {
 
   /** Ab Phase 2. Nur die öffentliche Adresse und der anon-Schlüssel. */
   supabase: {
-    url: '',
-    anonKey: ''
+    url: 'https://udnhdfkppdoqipdiapui.supabase.co',
+    anonKey: 'sb_publishable_-FfpEaORYBRY5QdvRQEH_A_L0kgTzse'
   },
 
   /**
