@@ -1,6 +1,6 @@
 # Plan Truckify
 
-Stand 05.12.2026: Phase 0, 1 und 2 im Code erledigt, Phase 4 bis auf die Online-Zahlung ebenfalls. Phase 3 vorbereitet, soweit es ohne Konten geht. Das Supabase-Projekt steht (udnhdfkppdoqipdiapui). Schema, Zugriffsregeln, Funktionen und Regeltests liegen in `supabase/`, geprüft gegen Postgres 16. Die App kann beides: ohne Eintrag in `app/js/konfig.js` läuft sie als Demo, mit Adresse und öffentlichem Schlüssel gegen Supabase. Nächster Schritt: Julian spielt die SQL-Dateien im Dashboard ein, schaltet anonyme Anmeldung und E-Mail-Link ein und trägt Adresse und Schlüssel in `app/js/konfig.js` ein.
+Stand 06.12.2026: Phase 0, 1 und 2 im Code erledigt, Phase 4 bis auf die Online-Zahlung ebenfalls. Das echte Supabase-Projekt (udnhdfkppdoqipdiapui) läuft: SQL eingespielt, Regeltests bestehen 26 von 26 gegen die echte Datenbank, anonyme Anmeldung aus, Site URL und Redirect URLs gesetzt, Project URL und Publishable Key in `app/js/konfig.js` eingetragen. Die App läuft jetzt gegen die echte Datenbank statt gegen Demo-Daten (`beispielDaten` noch `true`). Offen und nur von Julian zu machen: Google-Provider einschalten (Client-ID/Secret), eigene E-Mail in `admins` eintragen, Cloudflare Pages verbinden, Domain kaufen, Impressum/Twint/rechtliche Prüfung (siehe unten).
 
 Regel: Immer nur der nächste offene Schritt. Nach jedem Schritt prüfen, abhaken, hier nachführen.
 
@@ -33,8 +33,8 @@ Dafür braucht es ein Supabase-Projekt (Region Zürich). Julian legt es an oder 
 
 - [x] Schema in `supabase/01_schema.sql` nach dem Datenmodell in `CLAUDE.md`. Grenzen und Wertebereiche stehen als Prüfungen in den Tabellen.
 - [x] Zugriffsregeln in `supabase/02_rls.sql` für jede Tabelle. Bestellen, Status, Platz buchen, Bewerten und Melden als Funktionen in `supabase/03_funktionen.sql`. Auf `orders` hat der Client weder `insert` noch `update`.
-- [x] Anmeldung im Client: Kunden melden sich anonym an, Trucks und Admin per E-Mail-Link (`app/js/anmeldung.js`). Einschalten im Dashboard fehlt noch, das macht Julian.
-- [x] Datenmodul umgestellt: `app/js/data.js` ist nur noch eine Fassade und lädt `data-demo.js` oder `data-supabase.js`, je nach `konfig.js`. Live-Updates für Trucks, Standorte und Bestellstatus über den Kanal `truckify`. Gegen das echte Supabase noch nicht geprüft.
+- [x] Anmeldung im Client: Google zuerst, E-Mail-Link als zweiter Weg (`app/js/anmeldung.js`). Anonyme Anmeldung im Dashboard ausgeschaltet. Google-Provider selbst (Client-ID/Secret) fehlt noch, das macht Julian.
+- [x] Datenmodul umgestellt: `app/js/data.js` ist nur noch eine Fassade und lädt `data-demo.js` oder `data-supabase.js`, je nach `konfig.js`. Live-Updates für Trucks, Standorte und Bestellstatus über den Kanal `truckify`. `konfig.js` zeigt jetzt auf das echte Projekt, im Browser noch nicht durchgespielt.
 - [x] Fotos: `supabase/04_storage.sql` legt den Eimer `truck-fotos` an, ein Ordner je Truck. Das Hochladen steht im Profil des Portals. `app/js/foto.js` rechnet das Bild vorher im Browser neu: hoechstens 1200 px lange Kante, JPEG, hoechstens 2 MB, Aufnahmeort faellt weg.
 - [x] Regeltests in `supabase/90_regeltests.sql`: 21 Prüfungen, darunter fremden Truck ändern, fremde Bestellung lesen, Preis fälschen, Platz doppelt buchen, mehr als drei offene Bestellungen. Alle bestanden.
 
@@ -43,6 +43,8 @@ Geprüft am 05.12.2026: Foto wählen, verkleinern, hochladen und entfernen läuf
 Geprüft am 05.12.2026: Beide Datenschichten haben dieselben Methoden, und jeder `rpc`-Aufruf, jede Tabelle und jede Spalte im Client trifft das SQL (`tests/schnittstelle.spec.js`, `tests/sql-passt.spec.js`). 86 Tests laufen durch. Screenshots der Anmeldung auf 1440 px und 390 px, hell und dunkel, angeschaut.
 
 Geprüft am 05.12.2026: Die vier SQL-Dateien laufen auf einer frischen Postgres-16-Datenbank durch, auch zweimal hintereinander. Die Regeltests bestehen 21 von 21. Nachgebaut waren dabei nur die Supabase-Schemas `auth` und `storage`, gegen das echte Supabase ist noch nichts geprüft.
+
+Geprüft am 06.12.2026: `00_alles.sql` und `90_regeltests.sql` gegen das echte Supabase-Projekt (udnhdfkppdoqipdiapui) ausgeführt, keine Fehler, 26 von 26 Regeln bestanden. Drei Stellen in `90_regeltests.sql` mussten dafür angepasst werden (echtes `auth.users.id` ohne Default, `auth.jwt()` braucht den gebündelten `request.jwt.claims`, `storage.objects` lässt sich nicht direkt löschen).
 
 Erfolg: Zwei Browser, ein Kunde und ein Truck. Die Bestellung erscheint beim Truck live, der Status kommt live zurück. Alle Regeltests bestehen.
 
@@ -153,9 +155,10 @@ dem Google-Konto. Ansehen bleibt offen, ohne Anmeldung.
       bestellen, bewerten, melden und truck_anlegen.
 - [x] Scrollbalken in den Flaechen der App ausgeblendet. Auf Windows war er
       fest eingeblendet und zog einen grauen Strich durch die Liste.
+- [x] Anonyme Anmeldung im Dashboard ausgeschaltet, Site URL (https://truckify.ch)
+      und Redirect URLs (https://truckify.ch/**, http://localhost:5173/**) gesetzt.
 - [ ] Julian: in Supabase den Provider Google einschalten, Client-ID und
-      Secret aus der Google Cloud Console eintragen, als zugelassene
-      Weiterleitung die eigene Adresse setzen. Anonyme Anmeldung ausschalten.
+      Secret aus der Google Cloud Console eintragen.
 
 Erfolgskriterium: Ohne Konto kommt man bis zum Warenkorb und sieht das Total,
 aber nicht weiter. Nach der Anmeldung geht es ohne Umweg weiter, der Korb ist
@@ -372,11 +375,13 @@ obwohl die Datenbank anonyme Konten mit `public.hat_konto()` abweist.
 - [x] Wo Project URL und anon-Schluessel hingehoeren, und dass
       service_role nirgends hin gehoert.
 
-Offen, und nur von Julian zu machen: SQL ausfuehren, Google-Provider
-einrichten, eigene E-Mail in `admins`, die beiden oeffentlichen Werte in
-`app/js/konfig.js`. Danach laufen die Regeltests gegen die echte
-Datenbank, und der Bestellweg wird zum ersten Mal mit echtem Konto
-geprueft.
+Erledigt am 06.12.2026: SQL ausgefuehrt (26 von 26 Regeln bestanden),
+anonyme Anmeldung aus, Site URL/Redirect URLs gesetzt, Project URL und
+Publishable Key in `app/js/konfig.js` eingetragen.
+
+Offen, und nur von Julian zu machen: Google-Provider einrichten
+(Client-ID/Secret), eigene E-Mail in `admins` eintragen. Danach kann
+der Bestellweg zum ersten Mal mit echtem Google-Konto geprueft werden.
 
 ## Phase 10: Die Karte (V20)
 
