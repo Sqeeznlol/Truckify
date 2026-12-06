@@ -17,21 +17,29 @@ Im Supabase-Projekt (`udnhdfkppdoqipdiapui`) unter **SQL Editor**:
 
 1. `supabase/00_alles.sql` öffnen, ganzen Inhalt einfügen, **Run**. Das
 legt Tabellen, Zugriffsregeln, Funktionen, den Foto-Speicher und die
-Teile für Phase 4 an. Mehrfach ausführen schadet nicht.
+Teile für Phase 4 an. Mehrfach ausführen schadet nicht. — erledigt.
 2. `supabase/90_regeltests.sql` einfügen und ausführen. Am Ende muss
-`Ergebnis: 26 bestanden, 0 fehlgeschlagen` stehen.
-3. Die eigene E-Mail als Betreiber eintragen:
+`Ergebnis: 26 bestanden, 0 fehlgeschlagen` stehen. — erledigt, 26 von 26.
+3. Die eigene E-Mail als Betreiber eintragen (die Adresse, mit der du dich
+selbst anmeldest):
 
 ```sql
 insert into public.admins (email) values ('deine@adresse.ch');
 ```
 
-4. Unter **Authentication**, **Providers** einschalten:
-**Anonymous sign-ins** und **Email** mit Magic Link.
-5. Unter **Project Settings**, **API** die **Project URL** und den
-**anon public**-Schlüssel kopieren und in `app/js/konfig.js` unter
-`supabase` eintragen. Nur diesen Schlüssel. `service_role` gehört nie
-in diese Datei und nie in den Chat.
+4. Unter **Authentication**, **Sign In / Providers**: **Google**
+einschalten, Client-ID und Secret aus der Google Cloud Console eintragen.
+Als Redirect-URI bei Google `https://udnhdfkppdoqipdiapui.supabase.co/auth/v1/callback`
+eintragen. **Anonymous sign-ins** ist bereits ausgeschaltet, Site URL
+und Redirect URLs sind bereits gesetzt.
+5. Unter **Project Settings**, **API Keys**: **Project URL** und
+**Publishable Key** sind bereits in `app/js/konfig.js` eingetragen.
+`service_role`/**Secret Key** gehört nie in diese Datei und nie in den Chat.
+6. Eigenen Mailversand einrichten (z. B. [Resend](https://resend.com)):
+unter **Authentication**, **Emails**, **SMTP Settings** die eigenen
+SMTP-Zugangsdaten eintragen. Der eingebaute Versand von Supabase schickt
+E-Mail-Links nur an Mitglieder des eigenen Supabase-Teams und nur wenige
+pro Stunde — für fremde Trucks reicht das nicht.
 
 Danach läuft die App gegen die Datenbank statt gegen Beispiel-Daten.
 
