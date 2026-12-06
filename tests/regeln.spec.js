@@ -114,8 +114,12 @@ test.describe('Regeln der Datenschicht', () => {
   test('Mehr als drei offene Bestellungen scheitern', async ({ page }) => {
     const e = await pruefe(page, `
       const eintraege = await daten.entdecken(heute);
-      const offene = eintraege.filter((x) => x.offen && x.truck.vorbestellung && x.menuVorschau.length);
       const zeit = new Date(); zeit.setMinutes(zeit.getMinutes() + 20);
+      // Nur Trucks, die zur Abholzeit noch stehen. Sonst scheitert die
+      // Bestellung kurz vor Ladenschluss an der Zeit statt an der Grenze.
+      const hhmm = String(zeit.getHours()).padStart(2, '0') + ':' + String(zeit.getMinutes()).padStart(2, '0');
+      const offene = eintraege.filter((x) => x.offen && x.truck.vorbestellung && x.menuVorschau.length
+        && x.plan && x.plan.bis > hhmm);
       let gezaehlt = 0;
       for (let i = 0; i < 4; i++) {
         const p = offene[i % offene.length];
