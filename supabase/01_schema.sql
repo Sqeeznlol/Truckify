@@ -67,8 +67,15 @@ create table if not exists public.menu_items (
   preis        numeric(7,2) not null check (preis >= 0.50 and preis <= 200.00),
   verfuegbar   boolean not null default true,
   sortierung   integer not null default 0,
+  foto         text check (length(foto) <= 400),
   erstellt     timestamptz not null default now()
 );
+
+-- Spalte nachgetragen (V-Fotos pro Gericht), falls die Tabelle schon besteht.
+alter table public.menu_items add column if not exists foto text;
+do $$ begin
+  alter table public.menu_items add constraint menu_items_foto_check check (length(foto) <= 400);
+exception when duplicate_object then null; end $$;
 
 create index if not exists menu_items_truck_idx on public.menu_items (truck_id);
 

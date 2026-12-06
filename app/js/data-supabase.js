@@ -59,7 +59,8 @@ const ausTruck = (r) => r && ({
 
 const ausPosten = (r) => r && ({
   id: r.id, truckId: r.truck_id, name: r.name, beschreibung: r.beschreibung,
-  preis: Number(r.preis), verfuegbar: r.verfuegbar, sortierung: r.sortierung
+  preis: Number(r.preis), verfuegbar: r.verfuegbar, sortierung: r.sortierung,
+  foto: r.foto || null
 });
 
 const ausSpot = (r) => r && ({
@@ -413,7 +414,8 @@ export class SupabaseDaten {
       beschreibung: begrenzen(posten?.beschreibung, 200),
       preis: Number(posten?.preis),
       verfuegbar: posten?.verfuegbar !== false,
-      sortierung: Math.floor(Number(posten?.sortierung) || 0)
+      sortierung: Math.floor(Number(posten?.sortierung) || 0),
+      foto: posten?.foto ? begrenzen(posten.foto, 400) : null
     };
     if (feld.name.length < 2) throw fehler('ungueltig', 'Name ist zu kurz');
     if (!(feld.preis >= 0.5 && feld.preis <= 200)) throw fehler('ungueltig', 'Preis liegt ausserhalb des Bereichs');

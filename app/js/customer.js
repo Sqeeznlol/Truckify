@@ -16,6 +16,11 @@ import { statusWechselPruefen, signalZuruecksetzen } from './signal.js';
 
 const NAH = 25000; // bis hier gilt ein Truck als in der Nähe
 
+/** Bild eines Gerichts, oder nichts, wenn keines hochgeladen ist. */
+function gerichtFoto(p) {
+  return p.foto ? h('img', { class: 'menu-foto', src: p.foto, alt: '' }) : null;
+}
+
 /* ---------- Warenkorb ---------- */
 
 export const korb = {
@@ -694,6 +699,7 @@ export async function ansichtTruck(ctx, truckId) {
 
       liste.append(
         h('div', { class: `menu-posten${p.verfuegbar ? '' : ' menu-posten-aus'}` },
+          gerichtFoto(p),
           h('div', { class: 'menu-posten-text' },
             h('div', { style: 'font-weight:560' }, p.name),
             p.beschreibung ? h('div', { class: 'klein gedimmt', text: p.beschreibung }) : null,
@@ -915,6 +921,7 @@ export async function ansichtWarenkorb(ctx) {
 
       liste.append(
         h('div', { class: 'menu-posten' },
+          gerichtFoto(p),
           h('div', { class: 'menu-posten-text' },
             h('div', { style: 'font-weight:560', text: p.name }),
             h('div', { class: 'klein gedimmt zahl', text: `à ${chf(p.preis)}` })

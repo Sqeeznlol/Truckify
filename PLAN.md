@@ -517,3 +517,47 @@ Die App laeuft damit gegen die Datenbank, nicht mehr gegen die Demo.
       Mitglieder des Supabase-Teams und nur wenige pro Stunde. Fuer fremde
       Trucks reicht er nicht.
 - [ ] Julian: eigene E-Mail in die Tabelle `admins`.
+
+## Phase 15: Fotos pro Gericht (V25)
+
+Groesste Luecke aus Phase 13: Gerichte hatten kein eigenes Foto, nur der
+Truck selbst.
+
+- [x] Spalte `foto` auf `menu_items` (wie beim Truck, Grenze 400 Zeichen).
+      Nachtrag per `alter table ... add column if not exists`, damit das
+      Schema auch auf dem schon eingerichteten Supabase-Projekt erneut
+      durchlaeuft. Keine neue Regel noetig: `menu_schreiben` erlaubt dem
+      Betreiber ohnehin jede Spalte seines eigenen Gerichts.
+- [x] Derselbe Eimer `truck-fotos` wie beim Truck-Foto: die Regel prueft
+      nur den ersten Teil des Pfades (die Truck-Kennung), nicht den
+      Dateinamen. Ein Gerichtsfoto landet also im selben Ordner, keine
+      neue Storage-Regel noetig.
+- [x] Foto-Feld im Portal beim Bearbeiten eines Gerichts (wie beim Truck:
+      waehlen, verkleinern, hochladen, entfernen). Braucht ein schon
+      gespeichertes Gericht wegen dessen Kennung; bei einem neuen Gericht
+      steht darum ein Hinweis statt des Feldes, bis es einmal gespeichert
+      ist.
+- [x] Miniatur in "Alle Gerichte" im Portal, Bild im Tagesmenü auf der
+      Kundenseite und im Warenkorb (`.menu-foto`, 56 px, war in
+      `style.css` schon vorbereitet, aber nirgends verdrahtet).
+- [x] `reihe()` in `core.js` um ein optionales Element links erweitert,
+      fuer die Miniatur in der Gerichtsliste.
+- [x] Test `tests/portal.spec.js`: Foto hochladen, im Kundenmenü sehen,
+      entfernen.
+
+Gefunden beim Pruefen mit Screenshots: Der Demo-Datenspeicher (ohne
+Supabase, fuer Tests und zum Ausprobieren) kappte das Foto eines Gerichts
+auf 400 Zeichen wie die echte Datenbank-Spalte. Beim Demo-Truck selbst
+gilt diese Grenze nicht, weil dort das Foto eine ganze `data:`-Adresse
+ist (keine echte URL aus dem Speicher) und schon vor dieser Aenderung
+unbegrenzt blieb. Die gleiche Ausnahme gilt jetzt auch fuers Gericht,
+sonst war das Bild nach einem Neuladen der Seite kaputt (abgeschnittene
+`data:`-Adresse, `naturalWidth` 0). In der echten Datenbank bleibt die
+Grenze: dort ist das Foto eine kurze URL aus dem Speicher, keine
+`data:`-Adresse.
+
+Geprueft: 144 Tests gruen (6 vorbestehende Kartentests scheitern in
+dieser Cloud-Sitzung mangels Netz zu `tiles.openfreemap.org`, unabhaengig
+von dieser Aenderung, siehe `git stash` zum Vergleich). Screenshots
+Desktop 1440 px und Handy 390 px, hell und dunkel: Foto-Feld im Portal,
+Miniatur in der Gerichtsliste, Bild im Tagesmenü der Kundenseite.
